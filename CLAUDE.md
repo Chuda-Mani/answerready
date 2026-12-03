@@ -1,0 +1,58 @@
+# AnswerReady
+
+Personal project of Chuda Mani Kakarla. An AEO (Answer Engine Optimization) agent: the user pastes a website URL and gets an AI visibility score, the issues, the questions people ask AI about that business, and ready-to-paste fixes.
+
+The clickable design prototype is `docs/prototype.html` (open it in a browser; turn on "Explain mode" for build notes). Build the real product to match it.
+
+## Hard rules
+
+1. **Personal and independent.** This is NOT office work. Never copy code, prompts, configs or content from any employer repo (including any earlier AEO agent built at work). Write everything fresh.
+2. **Personal accounts only.** Personal Gmail (kakarlachudamani@gmail.com), personal GitHub (Chuda-Mani), personal API keys. No office keys, servers or cloud accounts. Git in this repo is set to the personal email.
+3. **Zero budget, open-source models.** No GPU purchase, no paid APIs in v1.
+4. **Secrets never committed.** Keys live in `.env` (gitignored); `.env.example` holds placeholders only.
+5. The user is learning: explain each change in plain words, say exactly which file and where, and verify before handing over.
+
+## v1 scope (build this first)
+
+URL box → read the site → score + issues (plain Python code, no AI) → questions + fixes (one open-source model) → email box unlocks the full report → copy fixes.
+
+Not in v1: sign-in, payments, WordPress/GitHub apply, calling ChatGPT/Perplexity to track citations.
+
+## Stack (all free)
+
+| Part | Choice |
+|------|--------|
+| Frontend | Next.js + Tailwind, hosted on Vercel |
+| Backend | Python FastAPI, hosted on Render or Railway |
+| Crawler | httpx + BeautifulSoup (Playwright later for JS-heavy sites); `extruct` for JSON-LD/microdata |
+| AI model | Groq free API (open-source Llama/Qwen) as primary, OpenRouter free models as fallback, Ollama locally for dev |
+| Database | Supabase Postgres (free): audits, leads (emails) |
+| Tests | pytest (backend), Vitest/Playwright (frontend) |
+
+## How an audit works
+
+1. `POST /api/audits {url}` creates a job; frontend shows progress (polling or SSE).
+2. Fetch homepage + up to ~15 internal links (respect robots.txt for our own crawler, timeouts, size limits).
+3. Rule checks (code): AI crawler access in robots.txt (GPTBot, PerplexityBot, ClaudeBot, Google-Extended), FAQ schema, Organization/LocalBusiness schema, llms.txt present, answer-first content (words before first direct answer), title quality.
+4. Score = weighted checks computed in code, deterministic: crawler access 20, structured data 25, answer-first 20, business details 15, question coverage 20.
+5. AI step: suggest questions people ask about this business type; mark answered / partly / not answered from page text.
+6. AI step: write fixes (robots.txt rules, FAQ JSON-LD, business JSON-LD, llms.txt, 40–60 word answer-first paragraph, page titles). Facts not found on the site appear as `[placeholders]`, never invented.
+7. Validate every fix in code (valid JSON-LD, word counts) before showing it.
+8. Free check shows score + issues; full fixes after the visitor enters an email. Limit 3 free checks per visitor per day (protects the free AI quota).
+
+## Security notes
+
+The backend fetches arbitrary user-supplied URLs: block private/internal IPs and localhost (SSRF), cap redirects, response size and time; never execute fetched scripts.
+
+## Business plan (context)
+
+Free check (lead magnet) → Fix pack, one-time (~₹2,999 / $49) → Monthly AEO plan (~₹1,999–4,999 / $29–99): 2–4 answer-first guides a month on unanswered questions plus a monthly score report. The agent drafts, the user reviews before anything goes to a client. Never promise rankings or "you will appear in ChatGPT".
+
+## Suggested build order
+
+1. Backend skeleton: FastAPI, `/health`, pytest, GitHub Actions CI.
+2. Crawler + rule checks + score, fully tested on saved HTML fixtures.
+3. AI client (Groq, with OpenRouter fallback) + question and fix generation + validators.
+4. Frontend pages from the prototype: home, scanning, report tabs.
+5. Email unlock + Supabase storage + rate limit.
+6. Deploy (Vercel + Render), record a demo video.

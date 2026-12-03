@@ -1,0 +1,520 @@
+<title>AnswerReady</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a product site. Sticky nav, landing -> scanning -> report with tabs. Explain mode overlays yellow build notes. */
+:root{
+  --bg:#F6F7F9; --panel:#FFFFFF; --ink:#0E1726; --muted:#596579; --line:#E1E5EB;
+  --accent:#C8431A; --accent-soft:#FBE9E2; --on-accent:#FFFFFF;
+  --ok:#1E8048; --ok-soft:#E3F3EA; --warn:#A86A12; --warn-soft:#FBF0DC; --bad:#BE2A2A; --bad-soft:#FBE4E4;
+  --note-bg:#FFF5CF; --note-ink:#4F3B00; --note-line:#E8C658;
+  --code-bg:#101826; --code-fg:#E3EAF2;
+  --display:"Plus Jakarta Sans",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0B1017; --panel:#121A25; --ink:#E5EBF2; --muted:#93A0B3; --line:#243041;
+  --accent:#FF7A4A; --accent-soft:#3A1F15; --on-accent:#140A05;
+  --ok:#4DC58A; --ok-soft:#14301F; --warn:#E6B24F; --warn-soft:#33270F; --bad:#F27070; --bad-soft:#3A1919;
+  --note-bg:#352B0C; --note-ink:#F4DE9B; --note-line:#7A6420; --code-bg:#070B11; --code-fg:#E3EAF2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0B1017; --panel:#121A25; --ink:#E5EBF2; --muted:#93A0B3; --line:#243041;
+  --accent:#FF7A4A; --accent-soft:#3A1F15; --on-accent:#140A05;
+  --ok:#4DC58A; --ok-soft:#14301F; --warn:#E6B24F; --warn-soft:#33270F; --bad:#F27070; --bad-soft:#3A1919;
+  --note-bg:#352B0C; --note-ink:#F4DE9B; --note-line:#7A6420; --code-bg:#070B11; --code-fg:#E3EAF2; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.in{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.015em}
+p{margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{border:0;border-radius:10px;padding:12px 20px;font-weight:600;background:var(--accent);color:var(--on-accent)}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
+
+/* nav */
+.nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.nav .in{display:flex;align-items:center;gap:16px;padding-block:12px;flex-wrap:wrap}
+.logo{font:800 19px var(--display);display:flex;align-items:center;gap:8px;background:none;border:0;color:var(--ink);padding:0}
+.logo i{width:22px;height:22px;border-radius:6px;background:var(--accent);display:grid;place-items:center;color:var(--on-accent);font:700 13px var(--mono);font-style:normal}
+.links{display:flex;gap:18px;color:var(--muted);font-size:14px;margin-left:8px}
+.links span{cursor:default}
+.nav .right{margin-left:auto;display:flex;gap:8px;align-items:center}
+.toggle{display:flex;align-items:center;gap:8px;border:1px solid var(--note-line);background:var(--note-bg);color:var(--note-ink);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600}
+.toggle b{font:500 11px var(--mono);text-transform:uppercase}
+
+/* explain notes */
+.note{display:none;background:var(--note-bg);color:var(--note-ink);border:1px dashed var(--note-line);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
+.note strong{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:2px}
+body.explain .note{display:block}
+.note code{font-family:var(--mono);font-size:12px}
+
+/* home */
+.hero{padding-block:64px 40px}
+.hero .in{display:grid;gap:18px;justify-items:center;text-align:center}
+.pill{font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--accent);background:var(--accent-soft);padding:6px 10px;border-radius:999px}
+.hero h1{font-size:clamp(32px,5.2vw,54px);max-width:16ch;line-height:1.08}
+.hero p.sub{font-size:18px;color:var(--muted);max-width:56ch}
+.urlbox{display:flex;gap:8px;width:min(640px,100%);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px}
+.urlbox input{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;font-size:16px;padding:10px 12px}
+.urlbox input:focus-visible{outline:none}
+.urlbox:focus-within{border-color:var(--accent)}
+.err{color:var(--bad);font-size:14px;min-height:20px}
+.engines{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;color:var(--muted);font-size:13px}
+.engines span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:var(--panel)}
+.section{padding-block:28px}
+.section h2{font-size:26px;margin-bottom:16px}
+.steps4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.s4{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:6px;align-content:start}
+.s4 .n{font:500 12px var(--mono);color:var(--accent)}
+.s4 h3{font-size:16px}
+.s4 p{color:var(--muted);font-size:14px}
+.stack{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+.stack div{background:var(--panel);border:1px solid var(--note-line);border-radius:8px;padding:8px 10px;color:var(--ink)}
+.stack small{display:block;color:var(--muted)}
+
+/* scanning */
+.scan{padding-block:56px}
+.scan .in{max-width:640px;display:grid;gap:18px}
+.scan h1{font-size:28px}
+.scan .dom{font-family:var(--mono);color:var(--accent)}
+.progress{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+.progress i{display:block;height:100%;width:0;background:var(--accent);transition:width .35s}
+.jobs{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.jobs li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--muted)}
+.jobs li .ic{width:18px;height:18px;border-radius:50%;border:2px solid var(--line)}
+.jobs li.run{color:var(--ink)}
+.jobs li.run .ic{border-color:var(--accent);border-top-color:transparent;animation:spin .8s linear infinite}
+.jobs li.done{color:var(--ink)}
+.jobs li.done .ic{border-color:var(--ok);background:var(--ok)}
+.jobs li small{font-family:var(--mono);font-size:12px;color:var(--muted)}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* report */
+.rep{padding-block:28px 56px}
+.rep .in{display:grid;gap:18px}
+.rhead{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:end}
+.rhead h1{font-size:26px}
+.rhead p{color:var(--muted);font-size:14px}
+.demo-flag{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--warn);background:var(--warn-soft);padding:4px 8px;border-radius:6px}
+.overview{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.scorecard{display:grid;justify-items:center;gap:8px;text-align:center}
+.ring{position:relative;width:150px;height:150px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-items:center;align-content:center}
+.ring .v b{font:800 40px var(--display);font-variant-numeric:tabular-nums;line-height:1}
+.ring .v span{font-size:12px;color:var(--muted)}
+.grade{font-weight:600}
+.cats{display:grid;gap:12px}
+.cat{display:grid;grid-template-columns:170px minmax(0,1fr) 44px;gap:12px;align-items:center;font-size:14px}
+.cat .bar{height:10px;border-radius:999px;background:var(--line);overflow:hidden}
+.cat .bar i{display:block;height:100%;border-radius:999px}
+.cat b{font-variant-numeric:tabular-nums;text-align:right}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--muted);font-weight:600;white-space:nowrap}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tab .c{font:500 11px var(--mono);background:var(--line);color:var(--ink);border-radius:999px;padding:2px 7px;margin-left:6px}
+.panel{display:grid;gap:12px}
+.issue{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:start}
+.sev{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.05em;padding:4px 8px;border-radius:6px;white-space:nowrap}
+.sev.critical{background:var(--bad-soft);color:var(--bad)}
+.sev.high{background:var(--warn-soft);color:var(--warn)}
+.sev.medium{background:var(--line);color:var(--muted)}
+.issue h3{font-size:16px;margin-bottom:4px}
+.issue p{color:var(--muted);font-size:14px}
+.gain{font:600 13px var(--mono);color:var(--ok);white-space:nowrap}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.cov{font:500 12px var(--mono);padding:3px 8px;border-radius:6px;white-space:nowrap}
+.cov.yes{background:var(--ok-soft);color:var(--ok)}
+.cov.part{background:var(--warn-soft);color:var(--warn)}
+.cov.no{background:var(--bad-soft);color:var(--bad)}
+.fix{display:grid;gap:10px}
+.fix-h{display:flex;justify-content:space-between;gap:10px;align-items:start;flex-wrap:wrap}
+.fix-h h3{font-size:16px}
+.fix-h p{color:var(--muted);font-size:14px}
+.fix-actions{display:flex;gap:8px;align-items:center}
+.approve{display:flex;gap:6px;align-items:center;font-size:14px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+.approve input{accent-color:var(--ok);width:16px;height:16px}
+pre{margin:0;background:var(--code-bg);color:var(--code-fg);border-radius:10px;padding:14px;overflow-x:auto;font:400 12.5px/1.6 var(--mono);white-space:pre}
+.where{font-size:13px;color:var(--muted)}
+.where code{font-family:var(--mono);font-size:12px;color:var(--ink)}
+.apply-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:center}
+.bigv{display:grid;gap:2px}
+.bigv span{color:var(--muted);font-size:13px}
+.bigv b{font:800 34px var(--display);font-variant-numeric:tabular-nums}
+.arrow{font:700 24px var(--display);color:var(--muted);text-align:center}
+.opts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.opt{display:grid;gap:8px;align-content:start}
+.opt h3{font-size:16px}
+.opt p{color:var(--muted);font-size:14px}
+.soon{font:500 11px var(--mono);text-transform:uppercase;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
+footer{border-top:1px solid var(--line);padding-block:20px;color:var(--muted);font-size:13px}
+@media (max-width:860px){
+  .steps4,.opts,.stack{grid-template-columns:minmax(0,1fr)}
+  .overview{grid-template-columns:minmax(0,1fr)}
+  .cat{grid-template-columns:minmax(0,1fr) 44px}.cat .bar{grid-column:1/-1;grid-row:2}
+  .links{display:none}
+  .apply-top{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}
+  .issue{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){.jobs li.run .ic{animation:none}.progress i{transition:none}}
+</style>
+
+<header class="nav">
+  <div class="in">
+    <button class="logo" id="home" type="button" aria-label="AnswerReady home"><i>A</i>AnswerReady</button>
+    <nav class="links" aria-label="Site"><span>How it works</span><span>Pricing</span><span>Sample report</span></nav>
+    <div class="right">
+      <button class="toggle" id="explainBtn" type="button" aria-pressed="false">Explain mode <b id="explainState">off</b></button>
+      <button class="btn sm ghost" type="button" title="Sign-in is not part of the prototype">Sign in</button>
+    </div>
+  </div>
+</header>
+
+<!-- HOME -->
+<main id="v-home">
+  <section class="hero">
+    <div class="in">
+      <div class="note" style="max-width:720px;text-align:left"><strong>Explain mode is on</strong>Yellow notes show what each part of the screen does and what runs behind it in the real build. This prototype fakes the backend in the browser and shows sample results for any URL.</div>
+      <span class="pill">AEO audit for any website</span>
+      <h1>Is your website ready for AI answers?</h1>
+      <p class="sub">People now ask ChatGPT, Perplexity and Google's AI Overviews instead of searching. Paste your link to see whether AI can find and quote you, and get the fixes written for you.</p>
+      <form class="urlbox" id="urlForm" novalidate>
+        <input id="url" type="text" inputmode="url" autocomplete="off" placeholder="yourwebsite.com" aria-label="Website address" value="brightsmile-dental.in">
+        <button class="btn" type="submit">Check my site</button>
+      </form>
+      <p class="err" id="err" role="alert"></p>
+      <div class="engines" aria-label="AI answer engines checked"><span>ChatGPT</span><span>Perplexity</span><span>Gemini</span><span>Google AI Overviews</span></div>
+      <div class="note" style="max-width:720px;text-align:left"><strong>Frontend → backend</strong>Next.js page. "Check my site" sends <code>POST /api/audits {url}</code> to the Python (FastAPI) backend. The backend creates an audit job, returns its id, and the page shows live progress until the report is ready.</div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="in">
+      <h2>How it works</h2>
+      <div class="steps4">
+        <div class="s4"><span class="n">Step 1</span><h3>Read your site</h3><p>We visit your pages the way an AI crawler does: text, headings, FAQs and hidden structured data.</p></div>
+        <div class="s4"><span class="n">Step 2</span><h3>Score AI visibility</h3><p>Five checks give a score out of 100, with every problem explained in plain words.</p></div>
+        <div class="s4"><span class="n">Step 3</span><h3>Find real questions</h3><p>We list what people ask AI about businesses like yours, and whether your site answers them.</p></div>
+        <div class="s4"><span class="n">Step 4</span><h3>Get fixes, ready to paste</h3><p>Answer-first text, FAQ schema, llms.txt and crawler rules. You approve each one before applying.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="in" style="display:grid;gap:10px">
+      <div class="note"><strong>Your own free stack (no office accounts)</strong>Everything runs on personal, free tools:
+        <div class="stack">
+          <div>Frontend<small>Next.js + Tailwind on Vercel (free)</small></div>
+          <div>Backend<small>Python FastAPI on Render or Railway (free tier)</small></div>
+          <div>Crawler<small>httpx + BeautifulSoup, Playwright for JS sites</small></div>
+          <div>AI model<small>Gemini or Groq free API key, or Ollama on your laptop</small></div>
+          <div>Database<small>Supabase Postgres (free)</small></div>
+          <div>Code<small>Your personal GitHub, personal Gmail</small></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- SCANNING -->
+<main id="v-scan" hidden>
+  <section class="scan">
+    <div class="in">
+      <h1>Checking <span class="dom" id="scanDom"></span></h1>
+      <div class="progress" aria-hidden="true"><i id="prog"></i></div>
+      <ol class="jobs" id="jobs"></ol>
+      <div class="note"><strong>The agent's steps</strong>Each line is one step of the agent. Steps 1–3 are plain Python code (fetch pages, read <code>robots.txt</code>, extract schema with <code>extruct</code>). Steps 4–5 call the AI model to find questions and write fixes. Step 6 is code again: it validates every fix (valid JSON-LD, 40–60 word answers) before showing it. Progress reaches the page through polling or Server-Sent Events.</div>
+    </div>
+  </section>
+</main>
+
+<!-- REPORT -->
+<main id="v-report" hidden>
+  <section class="rep">
+    <div class="in">
+      <div class="rhead">
+        <div><h1 id="rDom"></h1><p id="rMeta"></p></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="demo-flag">Sample results</span><button class="btn sm ghost" id="again" type="button">Check another site</button></div>
+      </div>
+
+      <div class="overview">
+        <div class="card scorecard">
+          <div class="ring" id="ring"></div>
+          <div class="grade" id="grade"></div>
+          <p style="color:var(--muted);font-size:13px">AI visibility score</p>
+        </div>
+        <div class="card cats" id="cats"></div>
+      </div>
+      <div class="note"><strong>How the score works</strong>The score is calculated by Python rules, not by the AI, so the same site always gets the same score. Each check has a weight: crawler access 20, structured data 25, answer-first content 20, business details 15, question coverage 20.</div>
+
+      <div class="tabs" role="tablist" id="tabs">
+        <button class="tab" role="tab" data-tab="issues" aria-selected="true">Issues<span class="c" id="cIssues"></span></button>
+        <button class="tab" role="tab" data-tab="questions" aria-selected="false">Questions people ask AI<span class="c" id="cQs"></span></button>
+        <button class="tab" role="tab" data-tab="fixes" aria-selected="false">Fixes<span class="c" id="cFixes"></span></button>
+        <button class="tab" role="tab" data-tab="apply" aria-selected="false">Preview &amp; apply</button>
+      </div>
+
+      <div class="panel" id="p-issues" role="tabpanel">
+        <div class="note"><strong>Issues</strong>Found by rule-based checks in code. The AI only writes the plain-English explanation. "+ points" is how much the score rises once that fix is applied.</div>
+        <div id="issueList" class="panel"></div>
+      </div>
+      <div class="panel" id="p-questions" role="tabpanel" hidden>
+        <div class="note"><strong>Questions</strong>The AI model suggests questions people ask about this kind of business. Later version: actually ask ChatGPT/Perplexity through their APIs every week and record whether your site is quoted.</div>
+        <div class="card tbl"><table><thead><tr><th>Question</th><th>How often asked</th><th>Your site</th></tr></thead><tbody id="qBody"></tbody></table></div>
+      </div>
+      <div class="panel" id="p-fixes" role="tabpanel" hidden>
+        <div class="note"><strong>Fixes</strong>Written by the AI from your own page content, then checked by code. Nothing changes on your site until you tick "Approve". Text in [brackets] is a fact the agent could not find and you fill in.</div>
+        <div id="fixList" class="panel"></div>
+      </div>
+      <div class="panel" id="p-apply" role="tabpanel" hidden>
+        <div class="card apply-top">
+          <div class="bigv"><span>Score now</span><b id="aNow"></b></div>
+          <div class="arrow" aria-hidden="true">→</div>
+          <div class="bigv"><span>Score after approved fixes</span><b id="aAfter" style="color:var(--ok)"></b></div>
+        </div>
+        <p class="where" id="aCount"></p>
+        <div class="opts">
+          <div class="card opt"><h3>Copy and paste</h3><p>Copy every approved fix with notes on where each one goes. Works for any website.</p><button class="btn sm" id="copyAll" type="button">Copy approved fixes</button></div>
+          <div class="card opt"><h3>Publish to WordPress</h3><p>Connect your site once. We publish approved fixes as a draft for you to review.</p><span class="soon">Coming in version 2</span></div>
+          <div class="card opt"><h3>GitHub pull request</h3><p>For websites stored as code. We open a pull request with every approved change.</p><span class="soon">Coming in version 3</span></div>
+        </div>
+        <div class="note"><strong>Apply</strong>Version 1 only copies (and in the real app downloads a .zip). Version 2 uses the WordPress REST API with an application password. Version 3 uses the GitHub API to open a pull request. A human always approves first, so the agent never changes a live site on its own.</div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer><div class="in">AnswerReady prototype · sample data · built by Chuda Mani Kakarla</div></footer>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const views = ["home","scan","report"];
+  function show(v){ views.forEach(x => $("v-"+x).hidden = x !== v); window.scrollTo(0,0); }
+
+  // Explain mode
+  let explain = false;
+  try { explain = localStorage.getItem("ar-explain") === "1"; } catch(e){}
+  function setExplain(on){
+    explain = on; document.body.classList.toggle("explain", on);
+    $("explainBtn").setAttribute("aria-pressed", String(on)); $("explainState").textContent = on ? "on" : "off";
+    try { localStorage.setItem("ar-explain", on ? "1" : "0"); } catch(e){}
+  }
+  $("explainBtn").addEventListener("click", () => setExplain(!explain));
+  setExplain(explain);
+
+  let toastT;
+  function toast(msg){ const t = $("toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2200); }
+
+  // ---------- simulated backend ----------
+  function cleanDomain(raw){
+    let s = raw.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/^www\./,"").split(/[\/?#]/)[0];
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(s) ? s : null;
+  }
+  function hash(s){ let h = 7; for (const c of s) h = (h*31 + c.charCodeAt(0)) >>> 0; return h; }
+  function titleCase(s){ return s.replace(/[-_]+/g," ").replace(/\b\w/g, c => c.toUpperCase()); }
+  function kind(d){
+    const k = [["dental","dental clinic"],["clinic","clinic"],["hospital","hospital"],["cafe","café"],["restaurant","restaurant"],["food","restaurant"],["shop","online store"],["store","online store"],["salon","salon"],["school","school"],["academy","training institute"],["tech","software company"],["soft","software company"],["labs","software company"],["ai","software company"]];
+    const hit = k.find(([w]) => d.includes(w)); return hit ? hit[1] : "business";
+  }
+
+  function audit(domain){
+    const h = hash(domain), name = titleCase(domain.split(".")[0]), cat = kind(domain);
+    const sample = domain === "brightsmile-dental.in";
+    const F = sample
+      ? {hours:"Monday to Saturday, 9 AM to 7 PM", price:"₹800 for teeth cleaning", city:"Vijayawada", phone:"+91 00000 00000", addr:"12 MG Road, Vijayawada", service:"teeth cleaning"}
+      : {hours:"[your opening hours]", price:"[your starting price]", city:"[your city]", phone:"[your phone]", addr:"[your address]", service:"[your main service]"};
+    const blocked = sample || h % 3 !== 0;
+    const issues = [
+      blocked && {id:"robots", sev:"critical", pts:9, t:"AI crawlers are blocked", d:`Your robots.txt stops GPTBot and PerplexityBot from reading the site, so these tools cannot quote you at all.`},
+      {id:"faq", sev:"critical", pts:12, t:"No FAQ structured data", d:`AI tools look for FAQ schema to find clean question-and-answer pairs. ${name} has none.`},
+      {id:"answer", sev:"high", pts:9, t:"Answers are buried in long text", d:`The first direct answer on the homepage appears after about ${400 + h % 400} words. AI prefers pages that answer in the first 40–60 words.`},
+      {id:"org", sev:"high", pts:7, t:"Business details are unclear to AI", d:`There is no Organization or LocalBusiness schema, so AI cannot be sure of your name, address, phone and hours.`},
+      {id:"llms", sev:"medium", pts:4, t:"No llms.txt file", d:`llms.txt is a short summary file that tells AI tools what your site is about and which pages matter.`},
+      {id:"titles", sev:"medium", pts:5, t:"Page titles don't match real questions", d:`Titles like "Home" and "Services" don't match what people ask, such as "${cat} prices in ${F.city}".`}
+    ].filter(Boolean);
+    const lost = issues.reduce((a,i) => a + i.pts, 0);
+    const score = Math.max(18, Math.min(64, 92 - lost - (h % 9)));
+    const cats = [
+      ["Crawler access", blocked ? 15 + h % 20 : 85 + h % 10],
+      ["Structured data", 10 + h % 25],
+      ["Answer-first content", 30 + h % 25],
+      ["Business details", 35 + h % 20],
+      ["Question coverage", 25 + h % 30]
+    ];
+    const qs = [
+      [`What does ${name} offer?`, "High", "part"],
+      [`${titleCase(cat)} prices in ${F.city}`, "High", "no"],
+      [`Is ${name} open on Sunday?`, "Medium", "no"],
+      [`Best ${cat} near me`, "High", "no"],
+      [`How do I book at ${name}?`, "Medium", "yes"],
+      [`Where is ${name} located?`, "Medium", "part"],
+      [`Does ${name} accept insurance or cards?`, "Low", "no"]
+    ];
+    const ld = obj => JSON.stringify(obj, null, 2);
+    const fixes = {
+      robots: {t:"Allow AI crawlers", w:"Replace the AI-bot rules in", f:"/robots.txt", code:
+`# Let AI answer engines read the site
+User-agent: GPTBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /`},
+      faq: {t:"Add FAQ schema", w:"Paste inside <head> of", f:"your FAQ or home page", code:
+`<script type="application/ld+json">
+${ld({"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+  {"@type":"Question","name":`What are ${name}'s opening hours?`,"acceptedAnswer":{"@type":"Answer","text":`${name} is open ${F.hours}.`}},
+  {"@type":"Question","name":`How much does ${F.service} cost at ${name}?`,"acceptedAnswer":{"@type":"Answer","text":`${titleCase(F.service)} at ${name} costs ${F.price}.`}},
+  {"@type":"Question","name":`Where is ${name}?`,"acceptedAnswer":{"@type":"Answer","text":`${name} is at ${F.addr}.`}}]})}
+</script>`},
+      answer: {t:"Answer-first opening paragraph", w:"Put at the top of", f:"the homepage, above everything else", code:
+`${name} is a ${cat} in ${F.city} offering ${F.service} and related services.
+We are open ${F.hours}, and prices start at ${F.price}.
+You can book online or by phone on ${F.phone}.
+(48 words: short enough for AI tools to quote in full.)`},
+      org: {t:"Add business details schema", w:"Paste inside <head> of", f:"every page (site-wide)", code:
+`<script type="application/ld+json">
+${ld({"@context":"https://schema.org","@type": cat.includes("clinic") || cat==="hospital" ? "Dentist" : "LocalBusiness","name":name,"url":`https://${domain}`,"telephone":F.phone,"address":F.addr,"openingHours":F.hours})}
+</script>`},
+      llms: {t:"Create llms.txt", w:"Save as a new file at", f:"/llms.txt", code:
+`# ${name}
+
+> ${name} is a ${cat} in ${F.city}. Open ${F.hours}.
+
+## Key pages
+- [Services](https://${domain}/services): what we offer and prices
+- [Book](https://${domain}/book): online booking
+- [Contact](https://${domain}/contact): address, phone, map`},
+      titles: {t:"Rewrite page titles", w:"Change the <title> of", f:"these pages", code:
+`Home      "Home"      →  "${name} | ${titleCase(cat)} in ${F.city}"
+Services  "Services"  →  "${titleCase(F.service)} Prices & Services | ${name}"
+Contact   "Contact"   →  "Visit ${name} | Address, Hours & Booking"`}
+    };
+    return {domain, name, cat, score, cats, issues, qs, fixes};
+  }
+
+  // ---------- scanning view ----------
+  const JOBS = [
+    ["Reading pages","fetch homepage + 14 linked pages"],
+    ["Checking AI crawler access","robots.txt, meta robots"],
+    ["Reading structured data","JSON-LD, microdata"],
+    ["Finding questions people ask AI","AI model"],
+    ["Writing fixes","AI model"],
+    ["Checking every fix","schema validator, word counts"]
+  ];
+  let running = false;
+  function run(domain){
+    if (running) return; running = true;
+    show("scan"); $("scanDom").textContent = domain;
+    const ol = $("jobs"); ol.innerHTML = "";
+    const lis = JOBS.map(([t, s]) => {
+      const li = document.createElement("li");
+      li.innerHTML = `<span class="ic" aria-hidden="true"></span><span></span><small></small>`;
+      li.children[1].textContent = t; li.children[2].textContent = s; ol.appendChild(li); return li;
+    });
+    const fast = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const step = fast ? 120 : 650;
+    lis.forEach((li, i) => {
+      setTimeout(() => { if (i) lis[i-1].className = "done"; li.className = "run"; $("prog").style.width = (i/JOBS.length*100) + "%"; }, step*i);
+    });
+    setTimeout(() => { lis[lis.length-1].className = "done"; $("prog").style.width = "100%"; }, step*JOBS.length);
+    setTimeout(() => { running = false; renderReport(audit(domain)); }, step*JOBS.length + 350);
+  }
+
+  // ---------- report view ----------
+  let R, approved = new Set();
+  function color(v){ return v >= 70 ? "var(--ok)" : v >= 45 ? "var(--warn)" : "var(--bad)"; }
+  function ring(el, v){
+    const r = 64, c = 2*Math.PI*r;
+    el.innerHTML = `<svg viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--line)" stroke-width="12"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="${color(v)}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c*v/100} ${c}"/></svg><div class="v"><b>${v}</b><span>out of 100</span></div>`;
+  }
+  function after(){ return Math.min(98, R.score + R.issues.filter(i => approved.has(i.id)).reduce((a,i) => a + i.pts, 0)); }
+
+  function renderReport(r){
+    R = r; approved = new Set(r.issues.map(i => i.id));
+    $("rDom").textContent = r.domain;
+    $("rMeta").textContent = `${titleCase(r.cat)} · 15 pages read · checked just now`;
+    ring($("ring"), r.score);
+    $("grade").textContent = r.score >= 70 ? "AI can quote you" : r.score >= 45 ? "AI quotes you sometimes" : "AI tools struggle to quote you";
+    $("grade").style.color = color(r.score);
+    $("cats").innerHTML = "";
+    r.cats.forEach(([n, v]) => {
+      const d = document.createElement("div"); d.className = "cat";
+      d.innerHTML = `<span></span><div class="bar"><i style="width:${v}%;background:${color(v)}"></i></div><b>${v}</b>`;
+      d.firstChild.textContent = n; $("cats").appendChild(d);
+    });
+    $("cIssues").textContent = r.issues.length; $("cQs").textContent = r.qs.length; $("cFixes").textContent = r.issues.length;
+
+    const il = $("issueList"); il.innerHTML = "";
+    r.issues.forEach(i => {
+      const c = document.createElement("div"); c.className = "card issue";
+      c.innerHTML = `<span class="sev ${i.sev}">${i.sev}</span><div><h3></h3><p></p></div><span class="gain">+${i.pts} points</span>`;
+      c.querySelector("h3").textContent = i.t; c.querySelector("p").textContent = i.d; il.appendChild(c);
+    });
+
+    const qb = $("qBody"); qb.innerHTML = "";
+    const L = {yes:"Answered", part:"Partly", no:"Not answered"};
+    r.qs.forEach(([q, f, c]) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td></td><td>${f}</td><td><span class="cov ${c}">${L[c]}</span></td>`;
+      tr.firstChild.textContent = q; qb.appendChild(tr);
+    });
+
+    const fl = $("fixList"); fl.innerHTML = "";
+    r.issues.forEach(i => {
+      const fx = r.fixes[i.id], c = document.createElement("div"); c.className = "card fix";
+      c.innerHTML = `<div class="fix-h"><div><h3></h3><p class="where"></p></div><div class="fix-actions"><button class="btn sm ghost" type="button">Copy</button><label class="approve"><input type="checkbox" id="ap-${i.id}" checked> Approve</label></div></div><pre></pre>`;
+      c.querySelector("h3").textContent = fx.t;
+      const w = c.querySelector(".where"); w.textContent = fx.w + " "; const cd = document.createElement("code"); cd.textContent = fx.f; w.appendChild(cd);
+      w.appendChild(document.createTextNode(`  ·  fixes "${i.t}"`));
+      c.querySelector("pre").textContent = fx.code;
+      c.querySelector("button").addEventListener("click", () => copy(fx.code, c.querySelector("pre")));
+      c.querySelector("input").addEventListener("change", e => { e.target.checked ? approved.add(i.id) : approved.delete(i.id); renderApply(); });
+      fl.appendChild(c);
+    });
+    selectTab("issues"); renderApply(); show("report");
+  }
+  function renderApply(){
+    $("aNow").textContent = R.score; $("aAfter").textContent = after();
+    $("aCount").textContent = `${approved.size} of ${R.issues.length} fixes approved. Untick a fix on the Fixes tab to leave it out.`;
+  }
+  async function copy(text, fallbackEl){
+    try { await navigator.clipboard.writeText(text); toast("Copied"); }
+    catch(e){ if (fallbackEl){ const s = getSelection(), rg = document.createRange(); rg.selectNodeContents(fallbackEl); s.removeAllRanges(); s.addRange(rg); } toast("Press Ctrl+C to copy the selected text"); }
+  }
+  $("copyAll").addEventListener("click", () => {
+    if (!approved.size){ toast("Approve at least one fix first"); return; }
+    const txt = R.issues.filter(i => approved.has(i.id)).map(i => { const f = R.fixes[i.id]; return `### ${f.t}\n${f.w} ${f.f}\n\n${f.code}`; }).join("\n\n");
+    copy(txt, null);
+  });
+
+  function selectTab(t){
+    document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === t)));
+    ["issues","questions","fixes","apply"].forEach(x => $("p-"+x).hidden = x !== t);
+  }
+  document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+
+  $("urlForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const d = cleanDomain($("url").value);
+    if (!d){ $("err").textContent = "Enter a website address like yourbusiness.com"; return; }
+    $("err").textContent = ""; run(d);
+  });
+  $("again").addEventListener("click", () => show("home"));
+  $("home").addEventListener("click", () => show("home"));
+})();
+</script>
