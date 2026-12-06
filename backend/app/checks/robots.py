@@ -2,8 +2,15 @@
 
 robots.txt is a small file of "house rules" for bots, at https://<site>/robots.txt:
 
-    User-agent: GPTBot     <- the rules below are for ChatGPT's bot
+    User-agent: GPTBot     <- the rules below are for OpenAI's training bot
     Disallow: /            <- don't read anything
+
+Bots come in three groups (from each company's own documentation, checked 2026-12):
+- search:   find and index pages so AI answers can quote and link them. These matter most.
+- training: collect pages to train future AI models. Blocking them is a valid choice and
+            does NOT remove a site from AI search (OpenAI says so explicitly).
+- user:     visit a page when a person asks the AI about it. They may ignore robots.txt,
+            so we show them but don't score them.
 
 We follow the official standard (RFC 9309):
 - A group made for one specific bot beats the "*" (everyone) group.
@@ -25,13 +32,24 @@ import httpx
 
 from app.fetcher import FetchError, Resolver, fetch_url, resolve_host
 
-# The AI bots we check: robots.txt name -> the AI product it feeds.
-# Note: Google-Extended controls Gemini. Google's AI Overviews use the normal Googlebot.
-AI_CRAWLERS = {
-    "GPTBot": "ChatGPT (OpenAI)",
-    "PerplexityBot": "Perplexity",
-    "ClaudeBot": "Claude (Anthropic)",
-    "Google-Extended": "Gemini (Google)",
+# The bots we check: robots.txt name -> (what it does, group).
+# Sources: developers.openai.com/api/docs/bots, support.claude.com (article 8896518),
+# docs.perplexity.ai (Perplexity crawlers), developers.google.com/crawling (Google-Extended).
+CRAWLERS: dict[str, tuple[str, str]] = {
+    # search: these decide whether AI answers can find and quote the site
+    "OAI-SearchBot": ("ChatGPT search", "search"),
+    "Claude-SearchBot": ("Claude search", "search"),
+    "PerplexityBot": ("Perplexity search", "search"),
+    "Googlebot": ("Google Search and AI Overviews", "search"),
+    "Bingbot": ("Bing and Microsoft Copilot", "search"),
+    # training: future AI models learning from the site
+    "GPTBot": ("OpenAI model training", "training"),
+    "ClaudeBot": ("Anthropic model training", "training"),
+    "Google-Extended": ("Gemini training and grounding", "training"),
+    # user: fetches when a person asks the AI about a page (may ignore robots.txt)
+    "ChatGPT-User": ("ChatGPT visits for a user", "user"),
+    "Claude-User": ("Claude visits for a user", "user"),
+    "Perplexity-User": ("Perplexity visits for a user", "user"),
 }
 
 
@@ -45,8 +63,9 @@ class RobotsGroup:
 
 @dataclass
 class CrawlerAccess:
-    bot: str  # e.g. "GPTBot"
-    product: str  # e.g. "ChatGPT (OpenAI)"
+    bot: str  # e.g. "OAI-SearchBot"
+    product: str  # e.g. "ChatGPT search"
+    group: str  # "search", "training" or "user"
     allowed: bool
 
 
@@ -63,6 +82,9 @@ class RobotsReport:
     @property
     def all_allowed(self) -> bool:
         return not self.blocked_bots
+
+    def in_group(self, group: str) -> list[CrawlerAccess]:
+        return [c for c in self.crawlers if c.group == group]
 
 
 def parse_robots(text: str) -> list[RobotsGroup]:
@@ -126,8 +148,8 @@ def evaluate_robots(text: str) -> list[CrawlerAccess]:
     """Allowed / blocked for each AI bot, from robots.txt text."""
     groups = parse_robots(text)
     return [
-        CrawlerAccess(bot=bot, product=product, allowed=is_allowed(groups, bot))
-        for bot, product in AI_CRAWLERS.items()
+        CrawlerAccess(bot, product, group, allowed=is_allowed(groups, bot))
+        for bot, (product, group) in CRAWLERS.items()
     ]
 
 
@@ -158,5 +180,7 @@ async def check_robots(
 
 
 def _all_bots(url: str, status: str, *, allowed: bool) -> RobotsReport:
-    crawlers = [CrawlerAccess(bot, product, allowed) for bot, product in AI_CRAWLERS.items()]
+    crawlers = [
+        CrawlerAccess(bot, product, group, allowed) for bot, (product, group) in CRAWLERS.items()
+    ]
     return RobotsReport(url, status, crawlers)

@@ -5,10 +5,10 @@ from pathlib import Path
 import pytest
 
 from app.checks.llms_txt import LlmsTxtReport
-from app.checks.robots import AI_CRAWLERS, CrawlerAccess, RobotsReport
+from app.checks.robots import CRAWLERS, CrawlerAccess, RobotsReport
 from app.checks.schema import BusinessInfo, FaqItem, StructuredDataReport, check_structured_data
 from app.parser import parse_html
-from app.scoring import compute_score
+from app.scoring import HOW_WE_SCORE, SCORING_VERSION, compute_score
 
 FIXTURES = Path(__file__).parent / "fixtures"
 URL = "https://site.example/"
@@ -18,7 +18,8 @@ URL = "https://site.example/"
 
 def robots(blocked=(), status="found") -> RobotsReport:
     crawlers = [
-        CrawlerAccess(bot, product, bot not in blocked) for bot, product in AI_CRAWLERS.items()
+        CrawlerAccess(bot, product, group, bot not in blocked)
+        for bot, (product, group) in CRAWLERS.items()
     ]
     return RobotsReport(URL + "robots.txt", status, crawlers)
 
@@ -54,7 +55,7 @@ def worst_inputs():
     return (
         [page],
         [StructuredDataReport(broken_json_ld_blocks=1)],
-        robots(AI_CRAWLERS),
+        robots(CRAWLERS),
         llms("missing"),
     )
 
@@ -87,14 +88,15 @@ def test_worst_site_scores_0_and_lists_critical_issues_first():
     report = score(worst_inputs())
     assert report.score == 0
     assert [(i.id, i.severity, i.points) for i in report.issues] == [
-        ("robots", "critical", 20),
-        ("faq", "critical", 12),
+        ("faq", "critical", 17),
+        ("robots", "critical", 15),  # search bots blocked
         ("answer", "high", 20),
         ("business", "high", 15),
         ("schema_broken", "high", 5),
         ("questions", "medium", 10),
         ("titles", "medium", 10),
-        ("llms", "medium", 8),
+        ("robots_training", "medium", 5),  # training bots blocked: only medium
+        ("llms", "medium", 3),
     ]
     assert report.grade == "AI tools struggle to quote you"
 
@@ -109,7 +111,7 @@ def test_dental_clinic_sample():
         "questions": 14,  # 2 question headings (4) + a good title (10)
     }
     assert report.score == 74
-    assert [(i.id, i.points) for i in report.issues] == [("faq", 12), ("llms", 8), ("questions", 6)]
+    assert [(i.id, i.points) for i in report.issues] == [("faq", 17), ("questions", 6), ("llms", 3)]
     assert report.question_headings == ["Do you accept walk-ins?", "Do you treat children?"]
 
 
@@ -142,31 +144,51 @@ def with_changes(**changes):
     return compute_score(**inputs)
 
 
-def test_two_blocked_bots():
-    report = with_changes(robots=robots(blocked={"GPTBot", "ClaudeBot"}))
-    assert report.score == 90
+def test_two_blocked_search_bots_are_critical():
+    report = with_changes(robots=robots(blocked={"OAI-SearchBot", "PerplexityBot"}))
+    assert report.score == 94
     robots_issue = issue(report, "robots")
-    assert robots_issue.severity == "critical"
-    assert "GPTBot and ClaudeBot" in robots_issue.detail
-    assert "ChatGPT (OpenAI) and Claude (Anthropic)" in robots_issue.detail
+    assert (robots_issue.severity, robots_issue.points) == ("critical", 6)
+    assert "OAI-SearchBot and PerplexityBot" in robots_issue.detail
+    assert "ChatGPT search and Perplexity search" in robots_issue.detail
 
 
-def test_unreachable_robots_txt():
-    report = with_changes(robots=robots(blocked=AI_CRAWLERS, status="unreachable"))
-    assert issue(report, "robots").title == "Your robots.txt could not be loaded"
+def test_blocking_only_training_bots_is_a_small_medium_issue():
+    report = with_changes(robots=robots(blocked={"GPTBot", "ClaudeBot", "Google-Extended"}))
+    assert report.score == 95
+    assert [(i.id, i.severity) for i in report.issues] == [("robots_training", "medium")]
+    assert "does not remove you from AI search" in report.issues[0].detail
+
+
+def test_some_training_bots_blocked():
+    report = with_changes(robots=robots(blocked={"GPTBot"}))
+    assert issue(report, "robots_training").points == 2
+
+
+def test_user_bots_are_shown_but_not_scored():
+    report = with_changes(robots=robots(blocked={"ChatGPT-User", "Claude-User", "Perplexity-User"}))
+    assert report.score == 100
+
+
+def test_unreachable_robots_txt_is_one_issue():
+    report = with_changes(robots=robots(blocked=CRAWLERS, status="unreachable"))
+    robots_issues = [i for i in report.issues if i.id.startswith("robots")]
+    assert [(i.title, i.points) for i in robots_issues] == [
+        ("Your robots.txt could not be loaded", 20)
+    ]
 
 
 def test_few_faqs():
     report = with_changes(
         schemas=[StructuredDataReport(faq=THREE_FAQS[:2], business=FULL_BUSINESS)]
     )
-    assert report.score == 96
-    assert (issue(report, "faq").severity, issue(report, "faq").points) == ("medium", 4)
+    assert report.score == 94
+    assert (issue(report, "faq").severity, issue(report, "faq").points) == ("medium", 6)
 
 
 def test_incomplete_llms_txt():
     report = with_changes(llms=llms(summary=False))
-    assert issue(report, "llms").points == 3
+    assert issue(report, "llms").points == 1
     assert "a summary line" in issue(report, "llms").detail
 
 
@@ -208,3 +230,9 @@ def test_grades():
     ]:
         report.score = value
         assert report.grade == grade
+
+
+def test_report_carries_scoring_version_and_how_we_score_text():
+    report = score(perfect_inputs())
+    assert report.version == SCORING_VERSION == "1"
+    assert "not a ranking" in HOW_WE_SCORE[0]

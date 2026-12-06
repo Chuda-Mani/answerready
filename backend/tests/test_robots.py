@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from app.checks.robots import (
-    AI_CRAWLERS,
+    CRAWLERS,
     check_robots,
     evaluate_robots,
     is_allowed,
@@ -12,7 +12,7 @@ from app.checks.robots import (
     robots_url_for,
 )
 
-ALL_BOTS = set(AI_CRAWLERS)
+ALL_BOTS = set(CRAWLERS)
 
 
 def blocked(robots_txt: str) -> set[str]:
@@ -77,6 +77,19 @@ def test_blocking_only_private_folders_keeps_homepage_open():
 
 def test_rules_before_any_user_agent_are_ignored():
     assert blocked("Disallow: /\nUser-agent: *\nAllow: /\n") == set()
+
+
+def test_blocking_training_bots_keeps_search_bots_allowed():
+    # A common, valid choice: opt out of AI training but stay in AI search.
+    txt = "User-agent: GPTBot\nUser-agent: ClaudeBot\nUser-agent: Google-Extended\nDisallow: /\n"
+    results = {c.bot: c for c in evaluate_robots(txt)}
+    assert all(not c.allowed for c in results.values() if c.group == "training")
+    assert all(c.allowed for c in results.values() if c.group == "search")
+
+
+def test_every_crawler_has_a_known_group():
+    assert {group for _, group in CRAWLERS.values()} == {"search", "training", "user"}
+    assert {c.group for c in evaluate_robots("")} == {"search", "training", "user"}
 
 
 # ---------- the standard's matching rules ----------

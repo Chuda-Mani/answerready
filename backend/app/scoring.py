@@ -1,16 +1,21 @@
-"""Score calculator: turns the check results into a score out of 100 and an issues list.
+"""Score calculator: turns the check results into an AI readiness score and an issues list.
 
-Plain rules, no AI: the same site always gets the same score.
+The AI readiness score (0-100) measures how easy a site makes it for AI tools to read,
+understand and quote it. It is NOT a prediction of rankings or of appearing in any AI
+tool: no AI company publishes how it picks sources. Plain rules, no AI: the same site
+always gets the same score.
 
-Five areas (weights from CLAUDE.md):
-    Crawler access     20   5 per AI bot allowed in robots.txt
-    Structured data    25   FAQ schema 12, llms.txt 8, no broken schema blocks 5
+Five areas (weights from CLAUDE.md), scoring rules version 1:
+    Crawler access     20   search bots 3 each (15) + training bots allowed (5)
+    Structured data    25   FAQ schema 17, llms.txt 3, no broken schema blocks 5
     Answer-first       20   by words before the first direct answer on the homepage
     Business details   15   5 for business schema + 2 per detail (name, address, phone, hours, url)
     Question coverage  20   2 per question answered as a heading (max 10) + good titles (max 10)
 
 Promise: every lost point belongs to exactly one issue, so the issues' "+points"
 always add up to 100 minus the score.
+
+If these rules change, bump SCORING_VERSION so old and new scores are never mixed up.
 """
 
 from __future__ import annotations
@@ -20,10 +25,24 @@ from dataclasses import dataclass, field
 
 from app.checks.answer_first import AnswerFirstReport, check_answer_first
 from app.checks.llms_txt import LlmsTxtReport
-from app.checks.robots import RobotsReport
+from app.checks.robots import CrawlerAccess, RobotsReport
 from app.checks.schema import BusinessInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
+
+SCORING_VERSION = "1"
+
+# Shown on the report under "How we score", in plain words.
+HOW_WE_SCORE = [
+    "This is an AI readiness score: how easy your site makes it for AI tools to read, "
+    "understand and quote you. It is not a ranking and no tool can promise AI will cite you.",
+    "Crawler access (20): AI search bots allowed in robots.txt (15), training bots (5).",
+    "Structured data (25): FAQ schema (17), llms.txt (3), no broken schema (5).",
+    "Answer-first content (20): how soon your homepage says what you do.",
+    "Business details (15): name, address, phone, hours and website in business schema.",
+    "Question coverage (20): questions answered on your pages, and clear page titles.",
+    "The score is calculated by fixed rules, not by AI, so the same site gets the same score.",
+]
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2}
 FIELD_NAMES = {
@@ -65,6 +84,7 @@ class ScoreReport:
     answer_first: AnswerFirstReport
     titles: TitleReport
     question_headings: list[str] = field(default_factory=list)
+    version: str = SCORING_VERSION
 
     @property
     def grade(self) -> str:
@@ -94,18 +114,27 @@ def compute_score(
             issues.append(issue)
 
     # ----- 1. Crawler access (20) -----
-    crawler_pts = 5 * sum(c.allowed for c in robots.crawlers)
-    lose(20 - crawler_pts, lambda: _robots_issue(robots))
+    search_bots = robots.in_group("search")
+    training_bots = robots.in_group("training")
+    search_pts = 3 * sum(c.allowed for c in search_bots)
+    training_allowed = sum(c.allowed for c in training_bots)
+    training_pts = 5 if training_allowed == len(training_bots) else 3 if training_allowed else 0
+    crawler_pts = search_pts + training_pts
+    if robots.status == "unreachable":  # one cause, one issue
+        lose(20 - crawler_pts, _robots_unreachable_issue)
+    else:
+        lose(15 - search_pts, lambda: _search_bots_issue(search_bots))
+        lose(5 - training_pts, lambda: _training_bots_issue(training_bots))
 
     # ----- 2. Structured data (25) -----
     faq = [item for s in schemas for item in s.faq]
-    faq_pts = 12 if len(faq) >= 3 else 8 if faq else 0
-    lose(12 - faq_pts, lambda: _faq_issue(len(faq)))
+    faq_pts = 17 if len(faq) >= 3 else 11 if faq else 0
+    lose(17 - faq_pts, lambda: _faq_issue(len(faq)))
 
     llms_pts = 0
     if llms.found:
-        llms_pts = 8 if (llms.has_title and llms.has_summary) else 5
-    lose(8 - llms_pts, lambda: _llms_issue(llms))
+        llms_pts = 3 if (llms.has_title and llms.has_summary) else 2
+    lose(3 - llms_pts, lambda: _llms_issue(llms))
 
     broken = sum(s.broken_json_ld_blocks for s in schemas)
     clean_pts = 5 if broken == 0 else 0
@@ -210,23 +239,39 @@ def _join(items: list[str]) -> str:
 # ---------- issue wording ----------
 
 
-def _robots_issue(robots: RobotsReport) -> Issue:
-    if robots.status == "unreachable":
-        return Issue(
-            "robots",
-            "critical",
-            "Your robots.txt could not be loaded",
-            "Your server gave an error for /robots.txt. When that happens, AI crawlers may "
-            "treat the whole site as off-limits.",
-            0,
-        )
-    blocked = [c for c in robots.crawlers if not c.allowed]
+def _robots_unreachable_issue() -> Issue:
     return Issue(
         "robots",
         "critical",
-        "AI crawlers are blocked",
-        f"Your robots.txt stops {_join([c.bot for c in blocked])} from reading the site, so "
-        f"{_join([c.product for c in blocked])} can't read or quote you.",
+        "Your robots.txt could not be loaded",
+        "Your server gave an error for /robots.txt. When that happens, search and AI "
+        "crawlers may treat the whole site as off-limits.",
+        0,
+    )
+
+
+def _search_bots_issue(search_bots: list[CrawlerAccess]) -> Issue:
+    blocked = [c for c in search_bots if not c.allowed]
+    return Issue(
+        "robots",
+        "critical",
+        "AI search crawlers are blocked",
+        f"Your robots.txt stops {_join([c.bot for c in blocked])} from reading the site. "
+        f"That keeps your pages out of {_join([c.product for c in blocked])}, so those "
+        "tools can't find or quote you.",
+        0,
+    )
+
+
+def _training_bots_issue(training_bots: list[CrawlerAccess]) -> Issue:
+    blocked = [c for c in training_bots if not c.allowed]
+    return Issue(
+        "robots_training",
+        "medium",
+        "AI training crawlers are blocked",
+        f"Your robots.txt blocks {_join([c.bot for c in blocked])}. This does not remove you "
+        "from AI search, and blocking training is a valid choice. It can mean future AI "
+        "models know less about your business.",
         0,
     )
 
@@ -262,16 +307,16 @@ def _llms_issue(llms: LlmsTxtReport) -> Issue:
             "llms",
             "medium",
             "Your llms.txt is incomplete",
-            f"Your llms.txt is missing {_join(missing)}, which AI tools use to understand "
-            "the site.",
+            f"Your llms.txt is missing {_join(missing)}, which help AI tools understand "
+            "the site at a glance.",
             0,
         )
     return Issue(
         "llms",
         "medium",
         "No llms.txt file",
-        "llms.txt is a short summary file that tells AI tools what your site is about "
-        "and which pages matter.",
+        "llms.txt is a new, short summary file that tells AI tools what your site is about "
+        "and which pages matter. Not every AI tool reads it yet, but it takes minutes to add.",
         0,
     )
 

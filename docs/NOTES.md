@@ -264,3 +264,24 @@ Git (from the main `answerready` folder):
   - 23 new tests, 145 total.
 - **First real reports (homepage only).** wordpress.org 52/100; python.org 47/100. Both lose most
   points on FAQ schema and answer-first.
+### 2026-12-07
+- **Question: can we trust the score?** Three layers: (1) the *facts* we measure are accurate (standards
+  + tests), with known gaps: sites that block us, JavaScript-built sites, answer-first judges shape not
+  meaning; (2) the *points* are our judgment (no AI company publishes how it picks sources); (3) *does a
+  higher score get quoted more?* is not proven yet. So it's an **AI readiness score**, not a ranking.
+- **Fixed a real mistake: the bot list.** Checked each company's docs (OpenAI, Anthropic, Perplexity,
+  Google). GPTBot / ClaudeBot / Google-Extended are **training** bots; **search** bots are OAI-SearchBot,
+  Claude-SearchBot, PerplexityBot (+ Googlebot for AI Overviews, Bingbot for Bing/Copilot). OpenAI says
+  blocking GPTBot does NOT remove you from ChatGPT search, so our old text "ChatGPT can't read or quote
+  you" was wrong. **User** bots (ChatGPT-User, Claude-User, Perplexity-User) may ignore robots.txt, so
+  they're shown, not scored.
+- **Scoring rules v1** (`SCORING_VERSION = "1"`):
+  - Crawlers 20 = search bots 3 each (15, blocked = critical) + training bots 5 (all) / 3 (some) / 0
+    (blocked = medium; "a valid choice").
+  - llms.txt 8 → 3 points (no big AI company has confirmed it reads it); FAQ schema 12 → 17.
+  - Report carries `version` and a `HOW_WE_SCORE` text; issue wording made honest.
+  - CLAUDE.md updated to match. 6 new tests, 151 total.
+- **Real check:** nytimes.com and bbc.com block AI search and training bots but allow Googlebot and
+  Bingbot, so they still appear in Google AI Overviews and Bing/Copilot. The old check missed this.
+- **Later:** check the score against reality (≈20 real sites by hand; in v2 ask Perplexity/ChatGPT and
+  see whether higher scores really get quoted more).
