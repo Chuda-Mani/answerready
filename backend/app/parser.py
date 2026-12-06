@@ -1,0 +1,119 @@
+"""Page reader: turns raw HTML into the facts our checks need.
+
+Input: the HTML text of one page and its address.
+Output: a ParsedPage with the title, headings, visible text, links, etc.
+
+This is plain code with no AI and no network, so the same page always gives the same result.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from urllib.parse import urldefrag, urljoin, urlsplit
+
+from bs4 import BeautifulSoup
+
+# Tags whose content a visitor never reads as page text.
+INVISIBLE_TAGS = ["script", "style", "noscript", "template", "svg", "iframe", "head"]
+# Repeated site furniture (menus, footers). Left out so the text is the page's real content.
+BOILERPLATE_TAGS = ["nav", "footer"]
+# Links to files like these are not web pages, so the crawler should skip them.
+NON_PAGE_EXTENSIONS = (
+    ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".ico",
+    ".zip", ".rar", ".mp3", ".mp4", ".mov", ".avi", ".css", ".js", ".xml",
+    ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+)  # fmt: skip
+
+
+@dataclass
+class Heading:
+    level: int  # 1 for <h1>, 2 for <h2>, ...
+    text: str
+
+
+@dataclass
+class ParsedPage:
+    url: str
+    title: str = ""
+    meta_description: str = ""
+    meta_robots: str = ""  # e.g. "noindex, nofollow"; empty if the page has none
+    lang: str = ""  # e.g. "en"
+    headings: list[Heading] = field(default_factory=list)
+    text: str = ""  # visible main text, whitespace tidied
+    internal_links: list[str] = field(default_factory=list)
+
+    @property
+    def word_count(self) -> int:
+        return len(self.text.split())
+
+
+def clean_text(value: str | None) -> str:
+    """Squash runs of spaces, tabs and newlines into single spaces."""
+    return re.sub(r"\s+", " ", value or "").strip()
+
+
+def parse_html(html: str, url: str) -> ParsedPage:
+    """Read one page's HTML. Never raises on messy HTML; missing parts come back empty."""
+    soup = BeautifulSoup(html, "html.parser")
+    page = ParsedPage(url=url)
+
+    if soup.title:
+        page.title = clean_text(soup.title.get_text())
+    page.meta_description = _meta_content(soup, "description")
+    page.meta_robots = _meta_content(soup, "robots").lower()
+    if soup.html and soup.html.get("lang"):
+        page.lang = clean_text(str(soup.html["lang"])).lower()
+
+    # Links are read before we remove the menus, because menus hold most of a site's links.
+    page.internal_links = _internal_links(soup, url)
+
+    for tag in soup(INVISIBLE_TAGS + BOILERPLATE_TAGS):
+        tag.decompose()  # delete the tag and everything inside it
+
+    page.headings = [
+        Heading(level=int(h.name[1]), text=clean_text(h.get_text(" ")))
+        for h in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
+        if clean_text(h.get_text(" "))
+    ]
+    page.text = clean_text(soup.get_text(" "))
+    return page
+
+
+def _meta_content(soup: BeautifulSoup, name: str) -> str:
+    """Content of <meta name="..."> (name matched case-insensitively), or ''."""
+    for meta in soup.find_all("meta"):
+        if str(meta.get("name", "")).lower() == name:
+            return clean_text(str(meta.get("content", "")))
+    return ""
+
+
+def _same_site(host_a: str, host_b: str) -> bool:
+    """example.com and www.example.com count as the same site."""
+    return host_a.removeprefix("www.") == host_b.removeprefix("www.")
+
+
+def _internal_links(soup: BeautifulSoup, page_url: str) -> list[str]:
+    """Unique links to other pages on the same site, in the order they appear."""
+    page_host = urlsplit(page_url).hostname or ""
+    page_itself = urldefrag(page_url).url
+    links: list[str] = []
+    seen: set[str] = set()
+
+    for a in soup.find_all("a", href=True):
+        href = str(a["href"]).strip()
+        if not href or href.startswith(("#", "mailto:", "tel:", "javascript:")):
+            continue
+        absolute = urldefrag(urljoin(page_url, href)).url  # drop "#section" parts
+        parts = urlsplit(absolute)
+        if parts.scheme not in ("http", "https"):
+            continue
+        if not _same_site(parts.hostname or "", page_host):
+            continue
+        if parts.path.lower().endswith(NON_PAGE_EXTENSIONS):
+            continue
+        if absolute == page_itself or absolute in seen:
+            continue
+        seen.add(absolute)
+        links.append(absolute)
+    return links

@@ -48,7 +48,7 @@ Free check = score + issues. Entering an email unlocks the fixes. 3 free checks 
 | Web framework | FastAPI | Turns Python functions into web addresses (`def health()` → `/health`) | ✅ |
 | Server runner | uvicorn | Runs the FastAPI app and listens for requests | ✅ |
 | Downloader | httpx | Downloads web pages | ✅ |
-| Page reader | BeautifulSoup | Picks out titles, headings, text and links from a page | 🔨 step 2b |
+| Page reader | BeautifulSoup | Picks out titles, headings, text and links from a page | ✅ |
 | Schema reader | extruct | Reads hidden structured data (JSON-LD) on a page | step 2d |
 | Tests | pytest | Runs small automatic checks on the code | ✅ |
 | Style checker | ruff | Finds messy or wrong-looking code | ✅ |
@@ -91,11 +91,14 @@ answerready/
     ├── pyproject.toml        list of Python packages + test/lint settings
     ├── app/
     │   ├── main.py           the FastAPI app (GET /health)
-    │   └── fetcher.py        safe page downloader
+    │   ├── fetcher.py        safe page downloader
+    │   └── parser.py         page reader (title, headings, text, links)
     └── tests/
         ├── conftest.py       shared test settings
         ├── test_health.py    tests for /health
-        └── test_fetcher.py   tests for the downloader
+        ├── test_fetcher.py   tests for the downloader
+        ├── test_parser.py    tests for the page reader
+        └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
 ---
@@ -158,8 +161,8 @@ Git (from the main `answerready` folder):
 |---|------|--------|
 | 1 | Backend skeleton: FastAPI, `/health`, pytest, CI | ✅ done |
 | 2a | Safe page downloader (SSRF protection, limits) | ✅ done |
-| 2b | Page reader: title, headings, text, links | 🔨 in progress |
-| 2c | AI crawler check (robots.txt) | ⏭️ |
+| 2b | Page reader: title, headings, text, links | ✅ done |
+| 2c | AI crawler check (robots.txt) | 🔨 next |
 | 2d | Structured data check (FAQ, business schema) | ⏭️ |
 | 2e | llms.txt, answer-first, title checks | ⏭️ |
 | 2f | Score calculator + issues list | ⏭️ |
@@ -184,3 +187,13 @@ Git (from the main `answerready` folder):
   co-author line on commits. Buy a domain (.com, about ₹1,000/year) only around step 6;
   free `*.vercel.app` / `*.onrender.com` addresses until then.
 - **Known gap.** DNS rebinding: to close before launch (step 6).
+
+### 2026-12-06
+- **Notes.** Added this file (`docs/NOTES.md`).
+- **Step 2b, page reader** (`backend/app/parser.py`). `parse_html(html, url)` returns the title,
+  meta description, meta robots, language, headings (in order), visible text without scripts, menus or
+  footer, word count, and unique internal links (same site, www. counts as the same; skips PDFs, images,
+  mailto/tel, outside sites). 3 saved sample pages in `tests/fixtures/`, 14 new tests, 52 total.
+  Checked on python.org: 934 words, 14 headings, 63 internal links.
+- **Lesson.** An unclosed `<title>` swallows the rest of the page (browsers do the same), so a
+  failing test can be a wrong test, not wrong code. Always check which one before "fixing".
