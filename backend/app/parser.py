@@ -24,6 +24,8 @@ NON_PAGE_EXTENSIONS = (
     ".zip", ".rar", ".mp3", ".mp4", ".mov", ".avi", ".css", ".js", ".xml",
     ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
 )  # fmt: skip
+# Tags that hold one "block" of reading text: a heading, a paragraph, a list item...
+BLOCK_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "dt", "dd", "td"]
 
 
 @dataclass
@@ -41,6 +43,7 @@ class ParsedPage:
     lang: str = ""  # e.g. "en"
     headings: list[Heading] = field(default_factory=list)
     text: str = ""  # visible main text, whitespace tidied
+    blocks: list[str] = field(default_factory=list)  # headings and paragraphs, in reading order
     internal_links: list[str] = field(default_factory=list)
 
     @property
@@ -77,7 +80,21 @@ def parse_html(html: str, url: str) -> ParsedPage:
         if clean_text(h.get_text(" "))
     ]
     page.text = clean_text(soup.get_text(" "))
+    page.blocks = _text_blocks(soup) or ([page.text] if page.text else [])
     return page
+
+
+def _text_blocks(soup: BeautifulSoup) -> list[str]:
+    """Text of each heading/paragraph, in order. A block that contains other blocks
+    (like a <li> holding a <p>) is skipped so no text is counted twice."""
+    blocks = []
+    for tag in soup.find_all(BLOCK_TAGS):
+        if tag.find(BLOCK_TAGS):
+            continue
+        text = clean_text(tag.get_text(" "))
+        if text:
+            blocks.append(text)
+    return blocks
 
 
 def _meta_content(soup: BeautifulSoup, name: str) -> str:

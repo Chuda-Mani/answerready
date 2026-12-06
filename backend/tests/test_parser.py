@@ -89,6 +89,30 @@ def test_word_count():
     assert page.word_count == 4
 
 
+# ---------- text blocks (headings and paragraphs, in order) ----------
+
+
+def test_blocks_in_reading_order():
+    blocks = dental().blocks
+    assert blocks[:3] == [
+        "BrightSmile Dental Clinic in Vijayawada",
+        "BrightSmile Dental is a family dental clinic in Vijayawada. We are open Monday to "
+        "Saturday, 9 AM to 7 PM. Teeth cleaning starts at ₹800.",
+        "Frequently asked questions",
+    ]
+    assert not any("All rights reserved" in b for b in blocks)  # footer left out
+
+
+def test_block_inside_block_is_counted_once():
+    page = parse_html("<ul><li><p>Cleaning</p></li><li>Braces</li></ul>", DENTAL_URL)
+    assert page.blocks == ["Cleaning", "Braces"]
+
+
+def test_text_without_block_tags_becomes_one_block():
+    page = parse_html("<div>Just a <b>div</b> of text</div>", DENTAL_URL)
+    assert page.blocks == ["Just a div of text"]
+
+
 # ---------- internal links ----------
 
 

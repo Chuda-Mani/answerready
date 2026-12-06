@@ -1,0 +1,89 @@
+"""Tests for the answer-first check."""
+
+from pathlib import Path
+
+import pytest
+
+from app.checks.answer_first import check_answer_first, is_direct_answer
+from app.parser import parse_html
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def page_from(name: str):
+    return parse_html((FIXTURES / name).read_text(encoding="utf-8"), "https://site.example/")
+
+
+def page_from_html(body: str):
+    return parse_html(f"<html><body>{body}</body></html>", "https://site.example/")
+
+
+# ---------- the saved sample pages ----------
+
+
+def test_dental_clinic_answers_first():
+    report = check_answer_first(page_from("dental_clinic.html"))
+    assert report.answer_sentence == "BrightSmile Dental is a family dental clinic in Vijayawada."
+    assert report.words_before_answer == 5  # only the 5-word h1 comes before it
+    assert report.is_answer_first is True
+
+
+def test_cafe_buries_the_answer_after_a_long_story():
+    report = check_answer_first(page_from("cafe_no_faq.html"))
+    assert report.answer_sentence.startswith("Sunrise Café is a bakery café in Pune")
+    assert report.words_before_answer > 60
+    assert report.is_answer_first is False
+
+
+def test_page_with_no_direct_answer():
+    report = check_answer_first(page_from("minimal.html"))  # just "Coming soon."
+    assert report.words_before_answer is None
+    assert report.answer_sentence == ""
+    assert report.is_answer_first is False
+
+
+# ---------- what counts as a direct answer ----------
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Green Leaf Accounting is a tax firm for small businesses in Hyderabad.",
+        "We offer GST filing, payroll and bookkeeping for startups.",
+        "Lotus Hair Studio provides haircuts and colouring in Kolkata.",
+        "Our team helps families plan affordable holidays across India.",
+        "Spice Route is one of the oldest restaurants in Chennai.",
+    ],
+)
+def test_direct_answers(sentence):
+    assert is_direct_answer(sentence) is True
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "What is a root canal?",  # a question, not an answer
+        "It is a.",  # too short
+        "Welcome to our website!",  # says nothing about the business
+        "Our story began many years ago in a small kitchen.",  # a story, not an answer
+        "We " + "really " * 50 + "offer bread.",  # far too long to quote
+    ],
+)
+def test_not_direct_answers(sentence):
+    assert is_direct_answer(sentence) is False
+
+
+def test_words_are_counted_across_headings_and_paragraphs():
+    page = page_from_html(
+        "<h1>Welcome to our home</h1>"  # 4 words
+        "<p>Thanks for visiting today. We are glad.</p>"  # "We are glad." is too short
+        "<p>Acme Plumbing is a 24-hour plumber in Pune.</p>"
+    )
+    report = check_answer_first(page)
+    assert report.words_before_answer == 4 + 4 + 3
+    assert report.answer_sentence == "Acme Plumbing is a 24-hour plumber in Pune."
+
+
+def test_text_without_paragraph_tags_still_works():
+    page = page_from_html("<div>Acme Plumbing is a 24-hour plumber in Pune.</div>")
+    assert check_answer_first(page).words_before_answer == 0

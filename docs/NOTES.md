@@ -95,7 +95,10 @@ answerready/
     │   ├── parser.py         page reader (title, headings, text, links)
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
-    │       └── schema.py     structured data check (FAQ + business schema)
+    │       ├── schema.py     structured data check (FAQ + business schema)
+    │       ├── llms_txt.py   llms.txt check
+    │       ├── answer_first.py  words before the first direct answer
+    │       └── titles.py     page title check
     └── tests/
         ├── conftest.py       shared test settings
         ├── test_health.py    tests for /health
@@ -103,6 +106,7 @@ answerready/
         ├── test_parser.py    tests for the page reader
         ├── test_robots.py    tests for the AI crawler check
         ├── test_schema.py    tests for the structured data check
+        ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -169,8 +173,8 @@ Git (from the main `answerready` folder):
 | 2b | Page reader: title, headings, text, links | ✅ done |
 | 2c | AI crawler check (robots.txt) | ✅ done |
 | 2d | Structured data check (FAQ, business schema) | ✅ done |
-| 2e | llms.txt, answer-first, title checks | 🔨 next |
-| 2f | Score calculator + issues list | ⏭️ |
+| 2e | llms.txt, answer-first, title checks | ✅ done |
+| 2f | Score calculator + issues list | 🔨 next |
 | 2g | `POST /api/audits` endpoint | ⏭️ |
 | 3 | AI: questions + fixes (Groq), validators | ⏭️ |
 | 4 | Frontend pages (Next.js) | ⏭️ |
@@ -232,3 +236,17 @@ Git (from the main `answerready` folder):
   apollohospitals.com answered **403** (its firewall blocks bots) and zomato.com never answered.
 - **Rule for 2g.** If a site blocks us (403, timeout, challenge page), the report must say
   "this site blocked our check", never "you have no schema". Never tell a client something false.
+- **Step 2e, last three checks.**
+  - `llms_txt.py`: downloads `/llms.txt`; found / missing / invalid / unreachable. "Invalid" catches
+    sites that answer 200 with their HTML "not found" page. Also notes title line, summary line, links.
+  - `answer_first.py`: counts words before the first "direct answer" sentence (a 5–50 word statement
+    like "X is a ...", "we offer ..."; questions don't count). 60 words or fewer = answer-first.
+  - `titles.py`: flags missing, generic ("Home", "Contact Us"), too short (<3 words), too long
+    (>65 characters) and duplicate titles.
+  - Parser now also keeps `blocks` (each heading/paragraph separately, in order).
+  - 37 new tests, 122 total.
+- **Real sites.** wordpress.org and docs.anthropic.com have llms.txt; python.org doesn't. All three put
+  the answer 100+ words down. mayoclinic.org blocked us (403 "Access Denied"), the 2g rule again.
+- **Known limit (answer-first).** The rule checks a sentence's *shape*, not its *meaning*: on python.org
+  it picked a sentence about Python lists. Fix: in 2g require the sentence to mention the business name
+  (from schema/title/domain); in step 3 let the AI double-check.
