@@ -1,0 +1,210 @@
+"""Tests for the score calculator and issues list."""
+
+from pathlib import Path
+
+import pytest
+
+from app.checks.llms_txt import LlmsTxtReport
+from app.checks.robots import AI_CRAWLERS, CrawlerAccess, RobotsReport
+from app.checks.schema import BusinessInfo, FaqItem, StructuredDataReport, check_structured_data
+from app.parser import parse_html
+from app.scoring import compute_score
+
+FIXTURES = Path(__file__).parent / "fixtures"
+URL = "https://site.example/"
+
+# ---------- builders for test inputs ----------
+
+
+def robots(blocked=(), status="found") -> RobotsReport:
+    crawlers = [
+        CrawlerAccess(bot, product, bot not in blocked) for bot, product in AI_CRAWLERS.items()
+    ]
+    return RobotsReport(URL + "robots.txt", status, crawlers)
+
+
+def llms(status="found", title=True, summary=True) -> LlmsTxtReport:
+    return LlmsTxtReport(URL + "llms.txt", status, title, summary, 3)
+
+
+FULL_BUSINESS = BusinessInfo(
+    "Plumber", "Acme Plumbing", "4 MG Road, Pune", "+91 00000 33333", "Mo-Su 00:00-23:59", URL
+)
+THREE_FAQS = [FaqItem(f"Question {n}?", f"Answer {n}.") for n in range(3)]
+
+PERFECT_HTML = """<html><head><title>Acme Plumbing | 24-hour Plumber in Pune</title></head><body>
+<h1>Acme Plumbing</h1>
+<p>Acme Plumbing is a 24-hour plumber in Pune.</p>
+<h2>Do you work at night?</h2><p>Yes.</p>
+<h2>How much is a call-out?</h2><p>From ₹500.</p>
+<h2>Do you fix water heaters?</h2><p>Yes.</p>
+<h2>Which areas do you cover?</h2><p>All of Pune.</p>
+<h2>Can I book online?</h2><p>Yes.</p>
+</body></html>"""
+
+
+def perfect_inputs():
+    page = parse_html(PERFECT_HTML, URL)
+    schema = StructuredDataReport(faq=THREE_FAQS, business=FULL_BUSINESS)
+    return [page], [schema], robots(), llms()
+
+
+def worst_inputs():
+    page = parse_html("<html><head><title>Home</title></head><body>Coming soon.</body></html>", URL)
+    return (
+        [page],
+        [StructuredDataReport(broken_json_ld_blocks=1)],
+        robots(AI_CRAWLERS),
+        llms("missing"),
+    )
+
+
+def fixture_inputs(name):
+    html = (FIXTURES / name).read_text(encoding="utf-8")
+    return [parse_html(html, URL)], [check_structured_data(html, URL)], robots(), llms("missing")
+
+
+def score(inputs):
+    return compute_score(*inputs)
+
+
+def issue(report, issue_id):
+    return next(i for i in report.issues if i.id == issue_id)
+
+
+# ---------- whole-site scenarios ----------
+
+
+def test_perfect_site_scores_100_with_no_issues():
+    report = score(perfect_inputs())
+    assert report.score == 100
+    assert report.issues == []
+    assert all(c.percent == 100 for c in report.categories)
+    assert report.grade == "AI can quote you"
+
+
+def test_worst_site_scores_0_and_lists_critical_issues_first():
+    report = score(worst_inputs())
+    assert report.score == 0
+    assert [(i.id, i.severity, i.points) for i in report.issues] == [
+        ("robots", "critical", 20),
+        ("faq", "critical", 12),
+        ("answer", "high", 20),
+        ("business", "high", 15),
+        ("schema_broken", "high", 5),
+        ("questions", "medium", 10),
+        ("titles", "medium", 10),
+        ("llms", "medium", 8),
+    ]
+    assert report.grade == "AI tools struggle to quote you"
+
+
+def test_dental_clinic_sample():
+    report = score(fixture_inputs("dental_clinic.html"))
+    assert {c.key: c.points for c in report.categories} == {
+        "crawlers": 20,
+        "structured_data": 5,  # no FAQ schema, no llms.txt, no broken blocks
+        "answer_first": 20,  # answer after 5 words
+        "business": 15,  # Dentist schema with every detail
+        "questions": 14,  # 2 question headings (4) + a good title (10)
+    }
+    assert report.score == 74
+    assert [(i.id, i.points) for i in report.issues] == [("faq", 12), ("llms", 8), ("questions", 6)]
+    assert report.question_headings == ["Do you accept walk-ins?", "Do you treat children?"]
+
+
+@pytest.mark.parametrize(
+    "inputs",
+    [
+        perfect_inputs(),
+        worst_inputs(),
+        fixture_inputs("dental_clinic.html"),
+        fixture_inputs("cafe_no_faq.html"),
+        fixture_inputs("faq_and_org.html"),
+        fixture_inputs("microdata_business.html"),
+        fixture_inputs("minimal.html"),
+    ],
+)
+def test_issue_points_always_add_up_to_the_missing_points(inputs):
+    report = score(inputs)
+    assert sum(i.points for i in report.issues) == 100 - report.score
+    assert all(i.points > 0 for i in report.issues)
+    assert 0 <= report.score <= 100
+
+
+# ---------- one area at a time (everything else perfect) ----------
+
+
+def with_changes(**changes):
+    pages, schemas, robots_report, llms_report = perfect_inputs()
+    inputs = {"pages": pages, "schemas": schemas, "robots": robots_report, "llms": llms_report}
+    inputs.update(changes)
+    return compute_score(**inputs)
+
+
+def test_two_blocked_bots():
+    report = with_changes(robots=robots(blocked={"GPTBot", "ClaudeBot"}))
+    assert report.score == 90
+    robots_issue = issue(report, "robots")
+    assert robots_issue.severity == "critical"
+    assert "GPTBot and ClaudeBot" in robots_issue.detail
+    assert "ChatGPT (OpenAI) and Claude (Anthropic)" in robots_issue.detail
+
+
+def test_unreachable_robots_txt():
+    report = with_changes(robots=robots(blocked=AI_CRAWLERS, status="unreachable"))
+    assert issue(report, "robots").title == "Your robots.txt could not be loaded"
+
+
+def test_few_faqs():
+    report = with_changes(
+        schemas=[StructuredDataReport(faq=THREE_FAQS[:2], business=FULL_BUSINESS)]
+    )
+    assert report.score == 96
+    assert (issue(report, "faq").severity, issue(report, "faq").points) == ("medium", 4)
+
+
+def test_incomplete_llms_txt():
+    report = with_changes(llms=llms(summary=False))
+    assert issue(report, "llms").points == 3
+    assert "a summary line" in issue(report, "llms").detail
+
+
+@pytest.mark.parametrize(
+    ("story_words", "expected_points"), [(0, 20), (60, 20), (61, 12), (120, 12), (200, 6), (201, 0)]
+)
+def test_answer_first_points_by_words_before_the_answer(story_words, expected_points):
+    story = " ".join(["word"] * story_words)
+    html = PERFECT_HTML.replace("<h1>Acme Plumbing</h1>", f"<p>{story}</p>" if story else "")
+    report = with_changes(pages=[parse_html(html, URL)])
+    answer = next(c for c in report.categories if c.key == "answer_first")
+    assert answer.points == expected_points
+
+
+def test_incomplete_business_details():
+    partial = BusinessInfo("Plumber", name="Acme Plumbing", telephone="123", url=URL)
+    report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=partial)])
+    business_issue = issue(report, "business")
+    assert (business_issue.severity, business_issue.points) == ("medium", 4)
+    assert (
+        business_issue.detail
+        == "Your business schema doesn't include your address and opening hours."
+    )
+
+
+def test_business_found_on_another_page_counts():
+    pages, _, robots_report, llms_report = perfect_inputs()
+    schemas = [StructuredDataReport(faq=THREE_FAQS), StructuredDataReport(business=FULL_BUSINESS)]
+    report = compute_score(pages * 2, schemas, robots_report, llms_report)
+    assert not any(i.id == "business" for i in report.issues)
+
+
+def test_grades():
+    report = score(perfect_inputs())
+    for value, grade in [
+        (70, "AI can quote you"),
+        (45, "AI quotes you sometimes"),
+        (44, "AI tools struggle to quote you"),
+    ]:
+        report.score = value
+        assert report.grade == grade

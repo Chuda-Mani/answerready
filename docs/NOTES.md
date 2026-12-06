@@ -93,6 +93,7 @@ answerready/
     │   ├── main.py           the FastAPI app (GET /health)
     │   ├── fetcher.py        safe page downloader
     │   ├── parser.py         page reader (title, headings, text, links)
+    │   ├── scoring.py        score out of 100 + issues list
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -107,6 +108,7 @@ answerready/
         ├── test_robots.py    tests for the AI crawler check
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
+        ├── test_scoring.py   tests for the score and issues
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -174,8 +176,8 @@ Git (from the main `answerready` folder):
 | 2c | AI crawler check (robots.txt) | ✅ done |
 | 2d | Structured data check (FAQ, business schema) | ✅ done |
 | 2e | llms.txt, answer-first, title checks | ✅ done |
-| 2f | Score calculator + issues list | 🔨 next |
-| 2g | `POST /api/audits` endpoint | ⏭️ |
+| 2f | Score calculator + issues list | ✅ done |
+| 2g | `POST /api/audits` endpoint | 🔨 next |
 | 3 | AI: questions + fixes (Groq), validators | ⏭️ |
 | 4 | Frontend pages (Next.js) | ⏭️ |
 | 5 | Email unlock, Supabase, 3 checks/day | ⏭️ |
@@ -250,3 +252,15 @@ Git (from the main `answerready` folder):
 - **Known limit (answer-first).** The rule checks a sentence's *shape*, not its *meaning*: on python.org
   it picked a sentence about Python lists. Fix: in 2g require the sentence to mention the business name
   (from schema/title/domain); in step 3 let the AI double-check.
+- **Step 2f, score + issues** (`backend/app/scoring.py`). `compute_score(pages, schemas, robots, llms)`
+  returns the score, 5 area scores (for the report bars), a grade ("AI can quote you" ≥70,
+  "AI quotes you sometimes" ≥45, else "AI tools struggle to quote you") and the issues list.
+  - Points: crawlers 5 per bot · FAQ schema 12/8 · llms.txt 8/5 · no broken schema 5 ·
+    answer-first 20/12/6/0 (≤60/≤120/≤200/more words) · business 5 + 2 per detail ·
+    question headings 2 each (max 10) · good titles up to 10.
+  - **Promise:** every lost point belongs to one issue, so issue points add up to 100 minus the score.
+    A test checks this on every sample page.
+  - Issues are built only when points are lost (`lambda`), which avoids a crash on perfect sites.
+  - 23 new tests, 145 total.
+- **First real reports (homepage only).** wordpress.org 52/100; python.org 47/100. Both lose most
+  points on FAQ schema and answer-first.

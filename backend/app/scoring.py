@@ -1,0 +1,324 @@
+"""Score calculator: turns the check results into a score out of 100 and an issues list.
+
+Plain rules, no AI: the same site always gets the same score.
+
+Five areas (weights from CLAUDE.md):
+    Crawler access     20   5 per AI bot allowed in robots.txt
+    Structured data    25   FAQ schema 12, llms.txt 8, no broken schema blocks 5
+    Answer-first       20   by words before the first direct answer on the homepage
+    Business details   15   5 for business schema + 2 per detail (name, address, phone, hours, url)
+    Question coverage  20   2 per question answered as a heading (max 10) + good titles (max 10)
+
+Promise: every lost point belongs to exactly one issue, so the issues' "+points"
+always add up to 100 minus the score.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass, field
+
+from app.checks.answer_first import AnswerFirstReport, check_answer_first
+from app.checks.llms_txt import LlmsTxtReport
+from app.checks.robots import RobotsReport
+from app.checks.schema import BusinessInfo, StructuredDataReport
+from app.checks.titles import TitleReport, check_titles
+from app.parser import ParsedPage
+
+SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2}
+FIELD_NAMES = {
+    "name": "business name",
+    "address": "address",
+    "telephone": "phone number",
+    "opening_hours": "opening hours",
+    "url": "website address",
+}
+
+
+@dataclass
+class Category:
+    key: str
+    label: str
+    points: int
+    max_points: int
+
+    @property
+    def percent(self) -> int:
+        """0-100, for the bars in the report."""
+        return round(100 * self.points / self.max_points)
+
+
+@dataclass
+class Issue:
+    id: str  # matches a fix type in step 3: robots, faq, llms, answer, business, titles, ...
+    severity: str  # "critical", "high" or "medium"
+    title: str
+    detail: str
+    points: int  # how much the score rises when this is fixed
+
+
+@dataclass
+class ScoreReport:
+    score: int
+    categories: list[Category]
+    issues: list[Issue]
+    answer_first: AnswerFirstReport
+    titles: TitleReport
+    question_headings: list[str] = field(default_factory=list)
+
+    @property
+    def grade(self) -> str:
+        if self.score >= 70:
+            return "AI can quote you"
+        if self.score >= 45:
+            return "AI quotes you sometimes"
+        return "AI tools struggle to quote you"
+
+
+# ---------- the calculator ----------
+
+
+def compute_score(
+    pages: list[ParsedPage],  # homepage first
+    schemas: list[StructuredDataReport],  # one per page, same order
+    robots: RobotsReport,
+    llms: LlmsTxtReport,
+) -> ScoreReport:
+    issues: list[Issue] = []
+
+    def lose(points: int, make_issue: Callable[[], Issue]) -> None:
+        """Record lost points. The issue is only built when points were really lost."""
+        if points > 0:
+            issue = make_issue()
+            issue.points = points
+            issues.append(issue)
+
+    # ----- 1. Crawler access (20) -----
+    crawler_pts = 5 * sum(c.allowed for c in robots.crawlers)
+    lose(20 - crawler_pts, lambda: _robots_issue(robots))
+
+    # ----- 2. Structured data (25) -----
+    faq = [item for s in schemas for item in s.faq]
+    faq_pts = 12 if len(faq) >= 3 else 8 if faq else 0
+    lose(12 - faq_pts, lambda: _faq_issue(len(faq)))
+
+    llms_pts = 0
+    if llms.found:
+        llms_pts = 8 if (llms.has_title and llms.has_summary) else 5
+    lose(8 - llms_pts, lambda: _llms_issue(llms))
+
+    broken = sum(s.broken_json_ld_blocks for s in schemas)
+    clean_pts = 5 if broken == 0 else 0
+    lose(
+        5 - clean_pts,
+        lambda: Issue(
+            "schema_broken",
+            "high",
+            "Some structured data is broken",
+            f"{broken} block(s) of structured data have typing mistakes, so AI tools "
+            "can't read them at all.",
+            0,
+        ),
+    )
+    structured_pts = faq_pts + llms_pts + clean_pts
+
+    # ----- 3. Answer-first (20) -----
+    answer = check_answer_first(pages[0]) if pages else AnswerFirstReport(None)
+    answer_pts = _answer_points(answer.words_before_answer)
+    lose(20 - answer_pts, lambda: _answer_issue(answer))
+
+    # ----- 4. Business details (15) -----
+    business = _best_business(schemas)
+    business_pts = 0
+    if business:
+        business_pts = 5 + 2 * (len(FIELD_NAMES) - len(business.missing_fields))
+    lose(15 - business_pts, lambda: _business_issue(business))
+
+    # ----- 5. Question coverage (20) -----
+    questions = _question_headings(pages)
+    question_pts = 2 * min(len(questions), 5)
+    lose(
+        10 - question_pts,
+        lambda: Issue(
+            "questions",
+            "medium",
+            "Few questions are answered on your pages",
+            f"Your pages answer {len(questions)} question(s) as headings. AI tools look for "
+            "clear question-and-answer sections, such as an FAQ with 5 or more questions.",
+            0,
+        ),
+    )
+
+    titles = check_titles(pages)
+    title_pts = round(10 * titles.good_count / len(titles.pages)) if titles.pages else 0
+    lose(10 - title_pts, lambda: _titles_issue(titles))
+    coverage_pts = question_pts + title_pts
+
+    categories = [
+        Category("crawlers", "Crawler access", crawler_pts, 20),
+        Category("structured_data", "Structured data", structured_pts, 25),
+        Category("answer_first", "Answer-first content", answer_pts, 20),
+        Category("business", "Business details", business_pts, 15),
+        Category("questions", "Question coverage", coverage_pts, 20),
+    ]
+    issues.sort(key=lambda i: (SEVERITY_ORDER[i.severity], -i.points))
+    return ScoreReport(
+        score=sum(c.points for c in categories),
+        categories=categories,
+        issues=issues,
+        answer_first=answer,
+        titles=titles,
+        question_headings=questions,
+    )
+
+
+# ---------- helpers ----------
+
+
+def _answer_points(words_before: int | None) -> int:
+    if words_before is None:
+        return 0
+    if words_before <= 60:
+        return 20
+    if words_before <= 120:
+        return 12
+    if words_before <= 200:
+        return 6
+    return 0
+
+
+def _best_business(schemas: list[StructuredDataReport]) -> BusinessInfo | None:
+    found = [s.business for s in schemas if s.business]
+    return min(found, key=lambda b: len(b.missing_fields)) if found else None
+
+
+def _question_headings(pages: list[ParsedPage]) -> list[str]:
+    """Unique headings phrased as questions, across all pages."""
+    seen: dict[str, str] = {}
+    for page in pages:
+        for heading in page.headings:
+            if heading.text.endswith("?"):
+                seen.setdefault(heading.text.lower(), heading.text)
+    return list(seen.values())
+
+
+def _join(items: list[str]) -> str:
+    """['a', 'b', 'c'] -> 'a, b and c'"""
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+# ---------- issue wording ----------
+
+
+def _robots_issue(robots: RobotsReport) -> Issue:
+    if robots.status == "unreachable":
+        return Issue(
+            "robots",
+            "critical",
+            "Your robots.txt could not be loaded",
+            "Your server gave an error for /robots.txt. When that happens, AI crawlers may "
+            "treat the whole site as off-limits.",
+            0,
+        )
+    blocked = [c for c in robots.crawlers if not c.allowed]
+    return Issue(
+        "robots",
+        "critical",
+        "AI crawlers are blocked",
+        f"Your robots.txt stops {_join([c.bot for c in blocked])} from reading the site, so "
+        f"{_join([c.product for c in blocked])} can't read or quote you.",
+        0,
+    )
+
+
+def _faq_issue(faq_count: int) -> Issue:
+    if faq_count == 0:
+        return Issue(
+            "faq",
+            "critical",
+            "No FAQ structured data",
+            "AI tools look for FAQ schema to find clean question-and-answer pairs. "
+            "Your site has none.",
+            0,
+        )
+    return Issue(
+        "faq",
+        "medium",
+        "Only a few FAQs in structured data",
+        f"Your FAQ schema has {faq_count} question(s). 3 or more gives AI tools "
+        "more answers to quote.",
+        0,
+    )
+
+
+def _llms_issue(llms: LlmsTxtReport) -> Issue:
+    if llms.found:
+        missing = [
+            name
+            for name, ok in (("a title line", llms.has_title), ("a summary line", llms.has_summary))
+            if not ok
+        ]
+        return Issue(
+            "llms",
+            "medium",
+            "Your llms.txt is incomplete",
+            f"Your llms.txt is missing {_join(missing)}, which AI tools use to understand "
+            "the site.",
+            0,
+        )
+    return Issue(
+        "llms",
+        "medium",
+        "No llms.txt file",
+        "llms.txt is a short summary file that tells AI tools what your site is about "
+        "and which pages matter.",
+        0,
+    )
+
+
+def _answer_issue(answer: AnswerFirstReport) -> Issue:
+    if answer.words_before_answer is None:
+        detail = (
+            "No sentence on your homepage clearly says what your business is or does. "
+            "AI tools quote pages that answer in the first 40-60 words."
+        )
+    else:
+        detail = (
+            f"The first direct answer on your homepage comes after about "
+            f"{answer.words_before_answer} words. AI tools prefer pages that answer "
+            "in the first 40-60 words."
+        )
+    return Issue("answer", "high", "Answers are buried in long text", detail, 0)
+
+
+def _business_issue(business: BusinessInfo | None) -> Issue:
+    if business is None:
+        return Issue(
+            "business",
+            "high",
+            "Business details are unclear to AI",
+            "There is no Organization or LocalBusiness schema, so AI tools can't be sure of "
+            "your name, address, phone number and hours.",
+            0,
+        )
+    missing = [FIELD_NAMES[f] for f in business.missing_fields]
+    return Issue(
+        "business",
+        "medium",
+        "Some business details are missing",
+        f"Your business schema doesn't include your {_join(missing)}.",
+        0,
+    )
+
+
+def _titles_issue(titles: TitleReport) -> Issue:
+    bad = [p for p in titles.pages if not p.is_good]
+    examples = ", ".join(f'"{p.title}"' if p.title else "(no title)" for p in bad[:3])
+    return Issue(
+        "titles",
+        "medium",
+        "Page titles don't match real questions",
+        f"{len(bad)} of {len(titles.pages)} page titles are vague, missing, too long or "
+        f"repeated (for example {examples}). Titles should say what the page answers.",
+        0,
+    )
