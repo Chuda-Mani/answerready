@@ -8,6 +8,7 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "httpx>=0.27",  # downloads web pages (also used by FastAPI's TestClient)
     "beautifulsoup4>=4.12",  # reads HTML: titles, headings, text, links
+    "extruct>=0.17",  # reads microdata (schema written as HTML attributes)
 ]
 
 [project.optional-dependencies]

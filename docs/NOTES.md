@@ -94,13 +94,15 @@ answerready/
     │   ├── fetcher.py        safe page downloader
     │   ├── parser.py         page reader (title, headings, text, links)
     │   └── checks/           rule checks (plain code, no AI)
-    │       └── robots.py     AI crawler check (robots.txt)
+    │       ├── robots.py     AI crawler check (robots.txt)
+    │       └── schema.py     structured data check (FAQ + business schema)
     └── tests/
         ├── conftest.py       shared test settings
         ├── test_health.py    tests for /health
         ├── test_fetcher.py   tests for the downloader
         ├── test_parser.py    tests for the page reader
         ├── test_robots.py    tests for the AI crawler check
+        ├── test_schema.py    tests for the structured data check
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -166,8 +168,8 @@ Git (from the main `answerready` folder):
 | 2a | Safe page downloader (SSRF protection, limits) | ✅ done |
 | 2b | Page reader: title, headings, text, links | ✅ done |
 | 2c | AI crawler check (robots.txt) | ✅ done |
-| 2d | Structured data check (FAQ, business schema) | 🔨 next |
-| 2e | llms.txt, answer-first, title checks | ⏭️ |
+| 2d | Structured data check (FAQ, business schema) | ✅ done |
+| 2e | llms.txt, answer-first, title checks | 🔨 next |
 | 2f | Score calculator + issues list | ⏭️ |
 | 2g | `POST /api/audits` endpoint | ⏭️ |
 | 3 | AI: questions + fixes (Groq), validators | ⏭️ |
@@ -210,3 +212,23 @@ Git (from the main `answerready` folder):
 - **Learned.** AI Overviews use the normal Googlebot; Google-Extended only controls Gemini.
   Many AI tools answer from search results, so think about AI access *and* search access.
 - **Ideas for later.** Also check OAI-SearchBot (ChatGPT search), ChatGPT-User and Perplexity-User.
+- **Business decisions.**
+  - No own CMS. Deliver guides into the client's existing site: (1) Google Doc / copy-ready page,
+    (2) a limited Editor login they give us, (3) later, auto-create WordPress *drafts* via an
+    application password. No client portal until there are enough clients to need one.
+  - Monthly plan = 2–4 guides a month, drafted by the agent, always reviewed by me before delivery.
+  - The public repo holds the free audit tool (the showcase). Paid features (guide-writing prompts,
+    client workflow) go in a separate **private** repo when we build them.
+- **Step 2d, structured data check** (`backend/app/checks/schema.py`). Finds FAQ schema (question +
+  answer pairs, HTML stripped, unanswered questions skipped) and business schema (Organization,
+  LocalBusiness and ~50 specific types like Dentist, Restaurant, HairSalon), with which details are
+  missing (name, address, telephone, opening hours, url). Reads JSON-LD (including `@graph`, lists,
+  nested items, `https://schema.org/...` names) and microdata. Counts broken JSON-LD blocks.
+  2 new sample pages, 12 new tests, 85 total.
+- **Why our own JSON-LD reader.** Tested first: extruct drops *every* JSON-LD block when one is
+  broken, which would wrongly say "no business schema". So JSON-LD is read block by block; extruct
+  only reads microdata. Lesson: test a library on the awkward case before building on it.
+- **Real sites.** wordpress.org: Organization, missing address/phone/hours. python.org: WebSite only.
+  apollohospitals.com answered **403** (its firewall blocks bots) and zomato.com never answered.
+- **Rule for 2g.** If a site blocks us (403, timeout, challenge page), the report must say
+  "this site blocked our check", never "you have no schema". Never tell a client something false.
