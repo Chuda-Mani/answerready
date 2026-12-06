@@ -1,0 +1,186 @@
+# AnswerReady: build notes
+
+My learning notebook for this project: what we built, the tools, how to run it,
+and the words I learned. Updated after each finished part.
+
+---
+
+## 1. What AnswerReady does
+
+A visitor pastes a website address. AnswerReady reads the site and gives back:
+
+1. an **AI visibility score** out of 100,
+2. the **issues** (why AI tools struggle to find and quote the site),
+3. the **questions** people ask AI about that kind of business, and whether the site answers them,
+4. **ready-to-paste fixes** (robots.txt rules, FAQ schema, business schema, llms.txt,
+   an answer-first paragraph, better page titles).
+
+Free check = score + issues. Entering an email unlocks the fixes. 3 free checks per visitor per day.
+
+---
+
+## 2. The big picture
+
+```
+ Visitor's browser                     My server
+┌──────────────────┐   "check this    ┌──────────────────────┐
+│ FRONTEND         │ ───────────────► │ BACKEND              │
+│ the page they    │   website"       │ reads their site,    │
+│ see              │ ◄─────────────── │ scores it, asks AI   │
+└──────────────────┘   the report     │ for fixes            │
+                                      └──────────┬───────────┘
+                              ┌──────────────────┼──────────────────┐
+                              ▼                  ▼                  ▼
+                       Customer's site      AI model          Database
+                       (we read it)         (Groq, free)      (Supabase, free)
+```
+
+- **Frontend** = what people see. **Backend** = the hidden worker.
+- They talk through an **API**: a set of web addresses the backend answers.
+
+---
+
+## 3. Tech stack (everything is free)
+
+| Part | Tool | In plain words | Status |
+|------|------|----------------|--------|
+| Backend language | Python 3.13 | The programming language for the server | ✅ |
+| Web framework | FastAPI | Turns Python functions into web addresses (`def health()` → `/health`) | ✅ |
+| Server runner | uvicorn | Runs the FastAPI app and listens for requests | ✅ |
+| Downloader | httpx | Downloads web pages | ✅ |
+| Page reader | BeautifulSoup | Picks out titles, headings, text and links from a page | 🔨 step 2b |
+| Schema reader | extruct | Reads hidden structured data (JSON-LD) on a page | step 2d |
+| Tests | pytest | Runs small automatic checks on the code | ✅ |
+| Style checker | ruff | Finds messy or wrong-looking code | ✅ |
+| Auto-checks | GitHub Actions (CI) | Runs ruff + pytest on GitHub after every push | ✅ |
+| AI model | Groq (main), OpenRouter (backup), Ollama (laptop) | Free open-source AI models (Llama, Qwen) | step 3 |
+| Frontend | Next.js + Tailwind | Builds and styles the web pages | step 4 |
+| Database | Supabase (Postgres) | Stores audits and emails | step 5 |
+| Hosting | Vercel (frontend), Render (backend) | Puts the app on the internet | step 6 |
+
+Already installed on my laptop: Python 3.13, Node.js 24 (needed for Next.js later), git, GitHub CLI (`gh`).
+
+---
+
+## 4. Setup (what's configured)
+
+- **GitHub repo:** https://github.com/Chuda-Mani/answerready (public)
+- **Git identity:** Chuda Mani Kakarla, personal Gmail. Personal accounts only, never office ones.
+- **Secrets:** go in `.env` (never committed). `.env.example` shows which keys exist, with fake values.
+  No keys needed until step 3 (Groq).
+- **Virtual environment:** `backend/.venv` holds this project's Python packages, separate from the
+  rest of my laptop. Not committed to git.
+- **VS Code tip:** Ctrl+Shift+P → "Python: Select Interpreter" → pick the one in `backend\.venv`.
+
+---
+
+## 5. Folder map
+
+```
+answerready/
+├── CLAUDE.md                 project rulebook (what to build, the rules)
+├── README.md                 front page of the GitHub repo
+├── .gitignore                files git must never save (.env, .venv, caches)
+├── .env.example              template listing the secret keys
+├── docs/
+│   ├── prototype.html        clickable design (open in a browser, try "Explain mode")
+│   └── NOTES.md              this file
+├── .github/workflows/
+│   └── backend-ci.yml        GitHub's automatic checks
+└── backend/
+    ├── pyproject.toml        list of Python packages + test/lint settings
+    ├── app/
+    │   ├── main.py           the FastAPI app (GET /health)
+    │   └── fetcher.py        safe page downloader
+    └── tests/
+        ├── conftest.py       shared test settings
+        ├── test_health.py    tests for /health
+        └── test_fetcher.py   tests for the downloader
+```
+
+---
+
+## 6. Commands cheat sheet
+
+Run these from the `backend` folder in the VS Code terminal:
+
+| What | Command |
+|------|---------|
+| Go into the backend folder | `cd backend` |
+| Turn on the virtual environment | `.venv\Scripts\activate` |
+| Install / update packages | `pip install -e ".[dev]"` |
+| Start the server | `uvicorn app.main:app --reload` → open http://127.0.0.1:8000/docs |
+| Stop the server | Ctrl+C |
+| Run tests | `pytest` (add `-v` to see each test's name) |
+| Check code style | `ruff check .` and `ruff format --check .` |
+| Auto-fix style | `ruff format .` |
+
+Git (from the main `answerready` folder):
+
+| What | Command |
+|------|---------|
+| What changed? | `git status` |
+| History | `git log --oneline` |
+| Save a snapshot | `git add -A` then `git commit -m "message"` |
+| Send to GitHub | `git push` |
+| See CI results | `gh run list` or the Actions tab on GitHub |
+
+---
+
+## 7. Words I learned
+
+- **API / endpoint:** a web address the backend answers, like `/health`.
+- **GET / POST:** GET = "give me something", POST = "here's something, do work with it".
+- **Status code:** a number in every web reply. 200 = OK, 404 = not found, 500 = server error.
+- **Virtual environment (venv):** a private box of Python packages for one project.
+- **Dependency:** a package my code needs (FastAPI, httpx, ...), listed in `pyproject.toml`.
+- **Test:** code that checks other code automatically. Green = pass, red = fail.
+- **CI (Continuous Integration):** GitHub runs my tests after every push. ✓ green or ✗ red.
+- **Lint:** checking code style and common mistakes automatically (ruff).
+- **Commit:** a saved snapshot of the code with a message. **Push:** send commits to GitHub.
+- **Async (`async`/`await`):** lets the server wait for many slow websites at once instead of one by one.
+- **SSRF:** an attack where someone makes my server fetch private addresses (localhost,
+  192.168.x.x, the cloud's secret 169.254.169.254). The fetcher blocks this.
+- **Redirect:** a site saying "go to this other address instead". We re-check every new address.
+- **DNS:** turns a name (example.com) into an IP address (93.184.216.34).
+- **Mock / fake:** a pretend version of something (like the internet) so tests are fast and reliable.
+- **AEO (Answer Engine Optimization):** making a site easy for AI tools (ChatGPT, Perplexity,
+  Google AI Overviews) to find and quote.
+- **robots.txt:** a file that tells crawlers (including AI bots) what they may read.
+- **Schema / JSON-LD:** hidden structured facts on a page (business name, hours, FAQs) that machines read.
+- **llms.txt:** a short summary file that tells AI tools what a site is about.
+
+---
+
+## 8. Build plan and progress
+
+| # | Step | Status |
+|---|------|--------|
+| 1 | Backend skeleton: FastAPI, `/health`, pytest, CI | ✅ done |
+| 2a | Safe page downloader (SSRF protection, limits) | ✅ done |
+| 2b | Page reader: title, headings, text, links | 🔨 in progress |
+| 2c | AI crawler check (robots.txt) | ⏭️ |
+| 2d | Structured data check (FAQ, business schema) | ⏭️ |
+| 2e | llms.txt, answer-first, title checks | ⏭️ |
+| 2f | Score calculator + issues list | ⏭️ |
+| 2g | `POST /api/audits` endpoint | ⏭️ |
+| 3 | AI: questions + fixes (Groq), validators | ⏭️ |
+| 4 | Frontend pages (Next.js) | ⏭️ |
+| 5 | Email unlock, Supabase, 3 checks/day | ⏭️ |
+| 6 | Deploy (Vercel + Render), close the DNS-rebinding gap, demo video | ⏭️ |
+
+---
+
+## 9. Log
+
+### 2026-12-03
+- **Step 1, backend skeleton.** FastAPI app with `GET /health` → `{"status": "ok"}`, first pytest test,
+  GitHub Actions CI (ruff + pytest on every push). Pushed to GitHub; CI green.
+- **CI fix.** Updated GitHub actions to v7 to remove the "Node.js 20 deprecated" warning.
+- **Step 2a, safe downloader** (`backend/app/fetcher.py`). Only http/https on ports 80/443, blocks
+  private/internal IPs (re-checked on every redirect), max 5 redirects, 2 MB, 20 seconds, friendly errors.
+  36 new tests with a fake internet; also checked on the real internet. 38 tests total.
+- **Decisions.** Keep the name AnswerReady with the tagline "AI visibility checker". Keep the Claude
+  co-author line on commits. Buy a domain (.com, about ₹1,000/year) only around step 6;
+  free `*.vercel.app` / `*.onrender.com` addresses until then.
+- **Known gap.** DNS rebinding: to close before launch (step 6).
