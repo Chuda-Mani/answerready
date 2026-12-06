@@ -92,12 +92,15 @@ answerready/
     ├── app/
     │   ├── main.py           the FastAPI app (GET /health)
     │   ├── fetcher.py        safe page downloader
-    │   └── parser.py         page reader (title, headings, text, links)
+    │   ├── parser.py         page reader (title, headings, text, links)
+    │   └── checks/           rule checks (plain code, no AI)
+    │       └── robots.py     AI crawler check (robots.txt)
     └── tests/
         ├── conftest.py       shared test settings
         ├── test_health.py    tests for /health
         ├── test_fetcher.py   tests for the downloader
         ├── test_parser.py    tests for the page reader
+        ├── test_robots.py    tests for the AI crawler check
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -162,8 +165,8 @@ Git (from the main `answerready` folder):
 | 1 | Backend skeleton: FastAPI, `/health`, pytest, CI | ✅ done |
 | 2a | Safe page downloader (SSRF protection, limits) | ✅ done |
 | 2b | Page reader: title, headings, text, links | ✅ done |
-| 2c | AI crawler check (robots.txt) | 🔨 next |
-| 2d | Structured data check (FAQ, business schema) | ⏭️ |
+| 2c | AI crawler check (robots.txt) | ✅ done |
+| 2d | Structured data check (FAQ, business schema) | 🔨 next |
 | 2e | llms.txt, answer-first, title checks | ⏭️ |
 | 2f | Score calculator + issues list | ⏭️ |
 | 2g | `POST /api/audits` endpoint | ⏭️ |
@@ -197,3 +200,13 @@ Git (from the main `answerready` folder):
   Checked on python.org: 934 words, 14 headings, 63 internal links.
 - **Lesson.** An unclosed `<title>` swallows the rest of the page (browsers do the same), so a
   failing test can be a wrong test, not wrong code. Always check which one before "fixing".
+- **Step 2c, AI crawler check** (`backend/app/checks/robots.py`). Downloads `/robots.txt` and reports
+  allowed/blocked for GPTBot (ChatGPT), PerplexityBot, ClaudeBot and Google-Extended (Gemini).
+  Follows the robots.txt standard (RFC 9309): a bot's own group beats `*`, the longest matching rule
+  wins, Allow wins ties, `*` and `$` wildcards. No file (404) = all allowed; server error = treated as
+  blocked. Own small reader instead of Python's `urllib.robotparser`, which doesn't follow "longest
+  rule wins". 21 new tests, 73 total. Real sites: nytimes.com and bbc.com block all four bots;
+  python.org and github.com allow them.
+- **Learned.** AI Overviews use the normal Googlebot; Google-Extended only controls Gemini.
+  Many AI tools answer from search results, so think about AI access *and* search access.
+- **Ideas for later.** Also check OAI-SearchBot (ChatGPT search), ChatGPT-User and Perplexity-User.
