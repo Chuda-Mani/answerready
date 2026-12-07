@@ -21,6 +21,11 @@ const SPARK = "M24 0.8l1.3 3.1 3.1 1.3-3.1 1.3-1.3 3.1-1.3-3.1-3.1-1.3 3.1-1.3 1
 const MINT = "#7DEBD0";
 const SCREEN = "#1A2130";
 
+/** The full logo as a standalone SVG string, for drawing it onto images (share card). */
+export function logoSvgString(): string {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="g" x1="6" y1="10" x2="40" y2="46" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FF8A57"/><stop offset="1" stop-color="#D2461B"/></linearGradient></defs><path d="M24 11.5V7.2" stroke="#D2461B" stroke-width="2.6" stroke-linecap="round"/><path d="${SPARK}" fill="#FFB547"/><path d="${BUBBLE}" fill="url(#g)"/><rect x="10.5" y="15.5" width="27" height="17" rx="6.5" fill="${SCREEN}"/><ellipse cx="19" cy="22.6" rx="2.3" ry="3.1" fill="${MINT}"/><ellipse cx="29" cy="22.6" rx="2.3" ry="3.1" fill="${MINT}"/><path d="M20.6 27.6q3.4 2.5 6.8 0" fill="none" stroke="${MINT}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+
 export function LogoMark({
   size = 32,
   variant = "full",

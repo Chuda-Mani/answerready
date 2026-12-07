@@ -8,6 +8,7 @@ import { LogoMark } from "@/components/Logo";
 import type { AuditResult, Job } from "@/lib/api";
 
 import { AreaMeters, ScoreRing } from "./charts";
+import { ShareCard } from "./ShareCard";
 import { statusForPercent } from "./status";
 import { BotsTab, Card, FixesTab, IssuesTab, QuestionsTab } from "./tabs";
 
@@ -75,7 +76,11 @@ export function Report({ job }: { job: Job }) {
             <div className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-xl bg-bg p-3">
               <StatTile label="Now" value={score} />
               <span className="text-muted" aria-hidden="true">→</span>
-              <StatTile label={`Fix the top ${topThree.length}`} value={afterTopThree} highlight />
+              <StatTile
+                label={topThree.length === 1 ? "Fix the top issue" : `Fix the top ${topThree.length}`}
+                value={afterTopThree}
+                highlight
+              />
             </div>
           )}
         </motion.section>
@@ -85,6 +90,8 @@ export function Report({ job }: { job: Job }) {
           </Card>
         </motion.div>
       </div>
+
+      <ShareCard host={host} score={score} grade={result.grade ?? ""} />
 
       {/* ---------- tabs ---------- */}
       <div role="tablist" aria-label="Report sections" className="grid grid-cols-4 border-b border-line sm:flex sm:gap-1">

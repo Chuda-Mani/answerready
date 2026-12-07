@@ -468,4 +468,9 @@ Git (from the main `answerready` folder):
   - Fixed during testing: Tailwind can't see class names built in code (icon circles had no colour) → write them
     out in full; PowerShell treats `[id]` as a wildcard → use literal paths; evidence had double quotes → backend
     strips them; long fix lines → wrap; phone tabs hid Fixes/AI bots → short names, counts hidden on phones.
-  - E2E (test ports): python.org report, every tab, light/dark/phone, copy button really copies; 0 page errors.
+  - E2E (test ports): python.org report, every tab, light/dark/phone, copy button really copies; 0 page errors.- **Step 4d-2, shareable score card** (`report/ShareCard.tsx`): a 1200×630 PNG (LinkedIn/WhatsApp preview size)
+  drawn in the browser on a canvas: robot, AnswerReady, website, grade, score ring, "Be the answer.". Always the dark
+  brand look. Buttons: Download image, Share (phone share menu with the image), Copy link, Share on LinkedIn.
+  Honest wording: "AI readiness score 56/100", not "56% AI-ready". Link sharing only useful once online (step 6).
+  Fixed during testing: very long names shrank unreadably → now wrap onto two lines at a dot/dash; "Fix the top 1"
+  → "Fix the top issue". Tested with a pretend report (intercepted API call) and the real downloaded PNG.
