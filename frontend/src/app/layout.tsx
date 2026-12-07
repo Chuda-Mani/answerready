@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+
+import { SiteFooter } from "@/components/SiteFooter";
+import { SiteHeader } from "@/components/SiteHeader";
+import { ThemeProvider } from "@/components/ThemeProvider";
+
+import "./globals.css";
+
+// Fonts are downloaded at build time and served from our own site (no requests to Google).
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["600", "700", "800"],
+});
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
+const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "AnswerReady: is your website ready for AI answers?",
+  description:
+    "Free AI visibility check. See whether ChatGPT, Perplexity and Google's AI Overviews can find and quote your website, and get the fixes written for you.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    // suppressHydrationWarning: next-themes adds the "dark" class before React starts.
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${jakarta.variable} ${inter.variable} ${jetbrains.variable} h-full`}
+    >
+      <body className="flex min-h-full flex-col">
+        <ThemeProvider>
+          <SiteHeader />
+          <main className="flex-1">{children}</main>
+          <SiteFooter />
+        </ThemeProvider>
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,114 @@
+@import "tailwindcss";
+
+/* Dark mode is switched by a "dark" class on <html> (set by next-themes). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens: the AnswerReady colours (from docs/prototype.html) ---------- */
+:root {
+  --bg: #f6f7f9;
+  --panel: #ffffff;
+  --ink: #0e1726;
+  --muted: #596579;
+  --line: #e1e5eb;
+  --accent: #c8431a;
+  --accent-strong: #a8360f;
+  --accent-soft: #fbe9e2;
+  --on-accent: #ffffff;
+  --ok: #1e8048;
+  --ok-soft: #e3f3ea;
+  --warn: #a86a12;
+  --warn-soft: #fbf0dc;
+  --bad: #be2a2a;
+  --bad-soft: #fbe4e4;
+  --code-bg: #101826;
+  --code-fg: #e3eaf2;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0b1017;
+  --panel: #121a25;
+  --ink: #e5ebf2;
+  --muted: #93a0b3;
+  --line: #243041;
+  --accent: #ff7a4a;
+  --accent-strong: #ff9468;
+  --accent-soft: #3a1f15;
+  --on-accent: #140a05;
+  --ok: #4dc58a;
+  --ok-soft: #14301f;
+  --warn: #e6b24f;
+  --warn-soft: #33270f;
+  --bad: #f27070;
+  --bad-soft: #3a1919;
+  --code-bg: #070b11;
+  --code-fg: #e3eaf2;
+  color-scheme: dark;
+}
+
+/* Make the tokens available as Tailwind classes: bg-panel, text-ink, border-line, ... */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-code-bg: var(--code-bg);
+  --color-code-fg: var(--code-fg);
+
+  --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
+}
+
+/* ---------- Base styles ---------- */
+html {
+  background: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* People who ask their device for less motion get (almost) none. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -4,6 +4,16 @@ Check whether AI answer engines (ChatGPT, Perplexity, Gemini, Google AI Overview
 
 Status: early build. Design prototype: `docs/prototype.html`.
 
+## Run the website locally
+
+Needs Node.js 24.
+
+```bash
+cd frontend
+npm install
+npm run dev   # then open http://localhost:3000
+```
+
 ## Run the backend locally
 
 Needs Python 3.12 or newer.

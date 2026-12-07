@@ -88,6 +88,9 @@ answerready/
 │   └── NOTES.md              this file
 ├── .github/workflows/
 │   └── backend-ci.yml        GitHub's automatic checks
+├── frontend/                   the website (Next.js 16 + Tailwind 4)
+│   ├── src/app/              pages, layout, globals.css (colours), icon.svg
+│   └── src/components/       Logo, ThemeToggle, header, footer
 └── backend/
     ├── pyproject.toml        list of Python packages + test/lint settings
     ├── app/
@@ -387,3 +390,21 @@ Git (from the main `answerready` folder):
   - Fake-AI bug: the test fake crashed when it ran out of answers; now it raises AIError like the real client.
   - 21 new tests, 280 total. Real run: python.org full audit incl. AI questions + fixes ≈ 11 s.
 - **Step 3 is complete.** URL → score + issues + questions + ready-to-paste fixes.
+### 2026-12-07 (frontend)
+- **Frontend choices** (asked: "make it look excellent", 3D, a cute robot, charts):
+  Next.js + Tailwind; **Three.js via React Three Fiber + drei** for a friendly robot built from simple shapes in
+  code (original mascot, no model file, loads *after* the page, pauses off-screen, 2D robot on phones, still for
+  "reduce motion"); **Motion** for UI animation; **Recharts** for charts (score ring, radar for 5 areas, donut for
+  questions, bars for points per fix, bot grid). Robot only on home + scanning screens, not on the report.
+  Robot style: **friendly**. Light **and** dark mode.
+- **Step 4a, frontend setup** (`frontend/`). `create-next-app` → Next.js **16.5**, React 19, Tailwind **4**.
+  Its `AGENTS.md` says this Next.js has breaking changes: read `node_modules/next/dist/docs/` first.
+  Did that for fonts, cache components, app icons, CSS.
+  - Design tokens (prototype colours, light + dark) in `globals.css` as Tailwind classes (`bg-panel`,
+    `text-ink`, `text-accent`...). Fonts self-hosted by `next/font` (no requests to Google).
+  - **Logo:** a rounded speech bubble ("answer") with a check mark ("ready") whose tip ends in a spark (AI);
+    warm orange gradient; wordmark Answer**Ready**. Also the browser-tab icon (`src/app/icon.svg`).
+  - Light/dark with **next-themes**: follows the device, sun/moon button, remembered, no flash on load.
+  - Checked with headless Edge screenshots (light, dark, and phones at 390/360 px inside frames, because
+    Edge can't make a window that narrow).
+  - **Frontend CI:** lint + build on every push to `frontend/`.
