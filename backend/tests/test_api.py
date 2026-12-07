@@ -161,6 +161,28 @@ def test_our_website_is_allowed(store):
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
+@pytest.mark.parametrize(
+    "origin", ["http://127.0.0.1:3000", "http://localhost:3001", "http://localhost"]
+)
+def test_our_website_on_this_computer_is_allowed_on_any_port(store, origin):
+    response = client_with(finished_runner, store).options(
+        "/api/audits", headers={"Origin": origin, "Access-Control-Request-Method": "POST"}
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+
+
+@pytest.mark.parametrize(
+    "origin",
+    ["https://evil.example", "http://localhost.evil.example", "http://127.0.0.1.evil.example"],
+)
+def test_lookalike_addresses_are_not_allowed(store, origin):
+    response = client_with(finished_runner, store).options(
+        "/api/audits", headers={"Origin": origin, "Access-Control-Request-Method": "POST"}
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+
 def test_other_websites_are_not_allowed(store):
     response = client_with(finished_runner, store).options(
         "/api/audits",

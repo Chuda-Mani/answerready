@@ -24,10 +24,14 @@ app = FastAPI(
     description="Checks how ready a website is for AI answer engines.",
 )
 
-# CORS: browsers only let websites on this list call the API. Only our own website.
+# CORS: browsers only let websites on this list call the API. Only our own website,
+# plus the website running on this computer during development (localhost or 127.0.0.1,
+# any port: Next.js moves to 3001 if 3000 is busy). Public websites can never use those.
+LOCAL_DEV_ORIGINS = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(get_settings().allowed_origins),
+    allow_origin_regex=LOCAL_DEV_ORIGINS,
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
