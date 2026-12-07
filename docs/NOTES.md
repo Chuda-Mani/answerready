@@ -502,3 +502,20 @@ Git (from the main `answerready` folder):
     bottom) so it never covers the robot; first message shows without waiting for an animation.
   - Debugging lesson: a "missing" bubble on phone turned out to be the test (two software-3D pages in one browser);
     asked the browser what was drawn there instead of guessing, then photographed with and without 3D.
+### Step 4 visual pass ("make all the CSS look good; make the analytics impressive")
+- **Atmosphere** (`Aurora.tsx` + `globals.css`): soft blurred brand-colour blobs (orange, coral, mint, yellow;
+  violet in dark mode), faint grain, frosted-glass panels, gradient headline + icons, sparkles around the 3D robot.
+  Night variant for always-dark panels (the CTA band looked muddy brown with light colours). Styles in the
+  `components` layer so Tailwind utilities can override them. Button gradient darkened for contrast (4.9 / 5.8 : 1).
+- **Report redesign:** hero band with the **robot reacting to the score** (mood: happy / neutral / encouraging, never
+  sad; tips in its bubble), glowing score ring, grade pill, **"Your potential" bar** (now → after top 3 fixes),
+  4 count-up stat tiles, five-area meters with **tooltips** (hover + keyboard), **Biggest wins** cards with
+  "See the fix →" (switches tab, scrolls, highlights the fix), tabs with a sliding underline, panels and lists that
+  fade/slide in. Chart rules kept (forms, validated status colours, icon + label, values always readable).
+- **Performance lesson (measured, not guessed):** the test browser's software renderer drew 1–2 frames/s on any 3D
+  page, so it can't judge real speed; but switching **glass blur** off made screenshots 5× faster, so live blur is
+  the costly part. Now: blur 16 → 10 px, report/scanning aurora **still** (no drift behind glass), and **phones +
+  "reduce transparency"** get solid panels without live blur. Look checked with 3D off.
+- **Phone bug:** one-line ("truncate") titles made a single-column grid as wide as the longest title, pushing the
+  five-area card off screen → `grid-cols-1` (column = screen width). Stat labels wrap instead of cutting off.
+- Replayed a **saved real report** in tests (intercepted API call): fast, repeatable, no AI calls.

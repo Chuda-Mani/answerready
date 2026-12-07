@@ -24,6 +24,11 @@ const MINT = "#7debd0";
 const BLUSH = "#ff8fa3";
 const SPARK = "#ffb547";
 
+/** happy: big smile, hops often · neutral: as on the home page · encouraging: gentle smile. */
+export type Mood = "happy" | "neutral" | "encouraging";
+const SMILE_SCALE: Record<Mood, number> = { happy: 1.3, neutral: 1, encouraging: 0.8 };
+const HOP_GAP: Record<Mood, [number, number]> = { happy: [2.2, 2], neutral: [5, 4], encouraging: [7, 4] }; // [min, extra random] seconds
+
 /** Where to look instead of the mouse (e.g. the URL box while typing), -1..1 on each axis. */
 export interface Gaze {
   active: boolean;
@@ -87,7 +92,7 @@ function useSpark() {
   }, []);
 }
 
-function Robot({ gaze }: { gaze: RefObject<Gaze> }) {
+function Robot({ gaze, mood }: { gaze: RefObject<Gaze>; mood: Mood }) {
   const root = useRef<THREE.Group>(null);
   const eyes = useRef<THREE.Group>(null);
   const winkEye = useRef<THREE.Group>(null);
@@ -106,7 +111,7 @@ function Robot({ gaze }: { gaze: RefObject<Gaze> }) {
       let hop = 0;
       const sinceHop = t - nextHop.current;
       if (sinceHop > 0 && sinceHop < 0.55) hop = Math.sin((sinceHop / 0.55) * Math.PI) * 0.22;
-      if (sinceHop >= 0.55) nextHop.current = t + 5 + Math.random() * 4;
+      if (sinceHop >= 0.55) nextHop.current = t + HOP_GAP[mood][0] + Math.random() * HOP_GAP[mood][1];
       root.current.position.y = Math.sin(t * 1.3) * 0.07 + hop;
       // Look at the URL box while typing, otherwise follow the mouse (smoothed).
       const look = gaze.current.active ? gaze.current : pointer.current;
@@ -191,7 +196,7 @@ function Robot({ gaze }: { gaze: RefObject<Gaze> }) {
           <meshBasicMaterial color={BLUSH} transparent opacity={0.75} toneMapped={false} />
         </mesh>
       ))}
-      <mesh position={[0, -0.17, 0.66]} rotation={[0, 0, Math.PI]}>
+      <mesh position={[0, -0.17, 0.66]} rotation={[0, 0, Math.PI]} scale={[SMILE_SCALE[mood], SMILE_SCALE[mood], 1]}>
         <torusGeometry args={[0.17, 0.05, 16, 40, Math.PI]} />
         {glow(MINT)}
       </mesh>
@@ -208,14 +213,18 @@ function Robot({ gaze }: { gaze: RefObject<Gaze> }) {
   );
 }
 
+const NO_GAZE: RefObject<Gaze> = { current: { active: false, x: 0, y: 0, lastKeyAt: 0 } };
+
 export default function Robot3D({
   active,
   lowPower,
-  gaze,
+  gaze = NO_GAZE,
+  mood = "neutral",
 }: {
   active: boolean;
   lowPower: boolean;
-  gaze: RefObject<Gaze>;
+  gaze?: RefObject<Gaze>;
+  mood?: Mood;
 }) {
   return (
     <Canvas
@@ -232,7 +241,7 @@ export default function Robot3D({
       <directionalLight position={[-3, 1.5, 3]} intensity={0.8} />
       <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#ffb08f" />
       <pointLight position={[0, 0.1, 1.8]} intensity={0.5} color={MINT} distance={3} />
-      <Robot gaze={gaze} />
+      <Robot gaze={gaze} mood={mood} />
       {/* Little glowing sparkles floating around the robot (fewer on phones) */}
       <Sparkles count={lowPower ? 14 : 28} scale={[4.2, 3.2, 2]} size={3.2} speed={0.35} color="#ffb08f" opacity={0.9} />
       <Sparkles count={lowPower ? 8 : 16} scale={[4.6, 3.4, 2]} size={2.6} speed={0.25} color={MINT} opacity={0.8} />

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 
+import { Aurora } from "@/components/Aurora";
+
 import { CheckProgress } from "./CheckProgress";
 
 /**
@@ -9,10 +11,16 @@ import { CheckProgress } from "./CheckProgress";
  */
 export default function CheckPage() {
   return (
-    <section className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
-      <Suspense fallback={<p className="text-muted">Loading your check...</p>}>
-        <CheckProgress />
-      </Suspense>
-    </section>
+    <div className="relative overflow-hidden">
+      {/* Colour at the top, fading out so the report below stays calm and readable. */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[42rem] [mask-image:linear-gradient(to_bottom,black,transparent)]">
+        <Aurora soft still />
+      </div>
+      <section className="relative mx-auto max-w-6xl px-5 py-10 sm:py-14">
+        <Suspense fallback={<p className="text-muted">Loading your check...</p>}>
+          <CheckProgress />
+        </Suspense>
+      </section>
+    </div>
   );
 }

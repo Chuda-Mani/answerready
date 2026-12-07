@@ -1,11 +1,19 @@
 "use client";
 
+import { motion } from "motion/react";
 import { useState } from "react";
 
 import type { AuditIssue, Crawler, Fix, QuestionsSection } from "@/lib/api";
 
 import { PointsChart, QuestionsBar } from "./charts";
 import { SEVERITY_STATUS, StatusBadge, StatusIcon } from "./status";
+
+/** Props that make list items slide in one after another. */
+const slideIn = (index: number) => ({
+  initial: { opacity: 0, y: 12 },
+  animate: { opacity: 1, y: 0 },
+  transition: { duration: 0.35, delay: Math.min(index, 10) * 0.05, ease: "easeOut" as const },
+});
 
 /* ---------- Issues ---------- */
 
@@ -19,15 +27,21 @@ export function IssuesTab({ issues }: { issues: AuditIssue[] }) {
         <PointsChart issues={issues} />
       </Card>
       <ul className="flex flex-col gap-3">
-        {issues.map((issue) => (
-          <li key={issue.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-5 sm:flex-row sm:items-start">
+        {issues.map((issue, i) => (
+          <motion.li
+            key={issue.id}
+            {...slideIn(i)}
+            className="glass flex flex-col gap-3 rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5 sm:flex-row sm:items-start"
+          >
             <StatusBadge status={SEVERITY_STATUS[issue.severity]} label={capitalise(issue.severity)} />
             <div className="flex-1">
               <h3 className="font-bold">{issue.title}</h3>
               <p className="mt-1 text-sm leading-relaxed text-muted">{issue.detail}</p>
             </div>
-            <span className="shrink-0 font-mono text-sm font-semibold text-ok">+{issue.points} points</span>
-          </li>
+            <span className="shrink-0 rounded-full bg-ok-soft px-2.5 py-1 font-mono text-sm font-semibold text-ok">
+              +{issue.points} points
+            </span>
+          </motion.li>
         ))}
       </ul>
     </div>
@@ -56,9 +70,9 @@ export function QuestionsTab({ section }: { section?: QuestionsSection }) {
         <QuestionsBar counts={section.counts} />
       </Card>
       {/* The full list doubles as the chart's table view. */}
-      <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-panel">
-        {section.questions.map((q) => (
-          <li key={q.question} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:gap-4">
+      <ul className="glass flex flex-col divide-y divide-line overflow-hidden rounded-2xl">
+        {section.questions.map((q, i) => (
+          <motion.li key={q.question} {...slideIn(i)} className="flex flex-col gap-2 p-5 sm:flex-row sm:items-start sm:gap-4">
             <div className="sm:w-36">
               <StatusBadge status={QUESTION_LABEL[q.status].status} label={QUESTION_LABEL[q.status].label} />
             </div>
@@ -67,7 +81,7 @@ export function QuestionsTab({ section }: { section?: QuestionsSection }) {
               {q.evidence && <p className="mt-1 text-sm italic text-muted">&ldquo;{q.evidence}&rdquo;</p>}
             </div>
             <span className="shrink-0 text-xs text-muted">Asked often: {capitalise(q.asked)}</span>
-          </li>
+          </motion.li>
         ))}
       </ul>
       <p className="text-xs text-muted">
@@ -83,13 +97,13 @@ export function QuestionsTab({ section }: { section?: QuestionsSection }) {
 // "[your phone number]" is a placeholder; "[Prices](https://...)" is a Markdown link.
 const PLACEHOLDER = /(\[[^[\]\n]{2,80}\](?!\())/g;
 
-export function FixesTab({ fixes }: { fixes: Fix[] }) {
+export function FixesTab({ fixes, highlightId }: { fixes: Fix[]; highlightId?: string | null }) {
   if (!fixes.length) return <EmptyNote>No fixes needed.</EmptyNote>;
   const allText = fixes.map((f) => `### ${f.title}\n${f.where}\n\n${f.code}`).join("\n\n");
   const anyAi = fixes.some((f) => f.written_by === "ai");
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel p-5">
+      <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
         <p className="max-w-xl text-sm text-muted">
           Ready to paste. Fill in anything in <mark className="rounded bg-accent-soft px-1 text-ink">[brackets]</mark>:
           those are facts we couldn&apos;t find on your site, so we never made them up.
@@ -97,8 +111,15 @@ export function FixesTab({ fixes }: { fixes: Fix[] }) {
         </p>
         <CopyButton text={allText} label="Copy all fixes" />
       </div>
-      {fixes.map((fix) => (
-        <article key={fix.id} className="flex flex-col gap-3 rounded-2xl border border-line bg-panel p-5">
+      {fixes.map((fix, i) => (
+        <motion.article
+          key={fix.id}
+          id={`fix-${fix.id}`}
+          {...slideIn(i)}
+          className={`glass flex scroll-mt-24 flex-col gap-3 rounded-2xl p-5 transition-shadow duration-500 ${
+            highlightId === fix.id ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""
+          }`}
+        >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -129,7 +150,7 @@ export function FixesTab({ fixes }: { fixes: Fix[] }) {
               Fill in: {fix.placeholders.map((p) => p.slice(1, -1)).join(" · ")}
             </p>
           )}
-        </article>
+        </motion.article>
       ))}
     </div>
   );
@@ -151,15 +172,15 @@ export function BotsTab({ crawlers }: { crawlers: Crawler[] }) {
           <ul className="flex flex-col gap-2">
             {crawlers
               .filter((c) => c.group === group)
-              .map((c) => (
-                <li key={c.bot} className="flex items-center gap-3 rounded-xl border border-line px-3 py-2.5">
+              .map((c, i) => (
+                <motion.li key={c.bot} {...slideIn(i)} className="flex items-center gap-3 rounded-xl border border-line bg-bg/40 px-3 py-2.5">
                   <StatusIcon status={c.allowed ? "good" : "critical"} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-mono text-sm text-ink">{c.bot}</p>
                     <p className="truncate text-xs text-muted">{c.product}</p>
                   </div>
                   <span className="text-xs font-semibold text-ink">{c.allowed ? "Allowed" : "Blocked"}</span>
-                </li>
+                </motion.li>
               ))}
           </ul>
         </Card>
@@ -172,7 +193,7 @@ export function BotsTab({ crawlers }: { crawlers: Crawler[] }) {
 
 export function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
-    <section className="rounded-2xl border border-line bg-panel p-5 sm:p-6">
+    <section className="glass rounded-2xl p-5 sm:p-6">
       <h3 className="font-bold">{title}</h3>
       {subtitle && <p className="mt-0.5 text-sm text-muted">{subtitle}</p>}
       <div className="mt-5">{children}</div>

@@ -9,11 +9,16 @@ import { ON_STATUS, STATUS_FILL, STATUS_STROKE, StatusIcon, statusForPercent } f
 
 /* ---------- The score: one hero number inside a ring meter ---------- */
 
+const STATUS_GLOW = { good: "rgba(10,172,35,0.45)", warning: "rgba(251,179,21,0.5)", serious: "rgba(241,138,89,0.5)", critical: "rgba(220,60,61,0.45)" };
+
 export function ScoreRing({ score, size = 176 }: { score: number; size?: number }) {
   const status = statusForPercent(score);
   const radius = 44;
   return (
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
+    <div
+      className="relative grid place-items-center"
+      style={{ width: size, height: size, filter: `drop-shadow(0 0 22px ${STATUS_GLOW[status]})` }}
+    >
       <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden="true">
         <circle cx="50" cy="50" r={radius} fill="none" strokeWidth="7" className="stroke-status-track" />
         <motion.circle
@@ -31,7 +36,7 @@ export function ScoreRing({ score, size = 176 }: { score: number; size?: number 
       </svg>
       {/* Hero figure: same sans as everything else, proportional digits. */}
       <div className="relative flex flex-col items-center leading-none">
-        <span className="font-sans text-6xl font-semibold text-ink">
+        <span className="font-sans font-semibold text-ink" style={{ fontSize: size * 0.34 }}>
           <CountUp to={score} />
         </span>
         <span className="mt-1 text-sm text-muted">out of 100</span>
@@ -57,8 +62,12 @@ export function AreaMeters({ categories }: { categories: AuditCategory[] }) {
             <span className="text-right font-mono text-sm tabular-nums text-ink sm:order-last">
               {category.points}/{category.max_points}
             </span>
+            <Tip
+              className="col-span-2 sm:col-span-1"
+              label={`${category.label}: ${category.points} of ${category.max_points} points (${category.percent}%)`}
+            >
             <div
-              className="col-span-2 h-2.5 overflow-hidden rounded-full bg-status-track sm:col-span-1"
+              className="h-2.5 overflow-hidden rounded-full bg-status-track transition-[height] duration-200 hover:h-3.5"
               role="meter"
               aria-label={category.label}
               aria-valuenow={category.points}
@@ -72,6 +81,7 @@ export function AreaMeters({ categories }: { categories: AuditCategory[] }) {
                 transition={{ duration: 0.9, delay: 0.15 + index * 0.08, ease: "easeOut" }}
               />
             </div>
+            </Tip>
           </li>
         );
       })}
@@ -151,6 +161,63 @@ export function QuestionsBar({ counts }: { counts: Record<Question["status"], nu
           );
         })}
       </ul>
+    </div>
+  );
+}
+
+/* ---------- Tooltip: shows on hover and on keyboard focus (never the only way to read a value) ---------- */
+
+export function Tip({ label, children, className = "" }: { label: string; children: React.ReactNode; className?: string }) {
+  return (
+    <div className={`group/tip relative rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent ${className}`} tabIndex={0} aria-label={label}>
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#0e1726] px-2.5 py-1.5 text-xs font-medium text-white opacity-0 shadow-lg transition duration-150 group-hover/tip:opacity-100 group-focus/tip:opacity-100 dark:bg-white dark:text-[#0e1726]"
+      >
+        {label}
+      </span>
+    </div>
+  );
+}
+
+/* ---------- Your potential: today's score + what the top fixes would add ---------- */
+
+export function PotentialBar({ score, after, fixes }: { score: number; after: number; fixes: number }) {
+  const status = statusForPercent(score);
+  const gain = Math.max(0, after - score);
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="font-semibold text-ink">Your potential</span>
+        <span className="text-muted">
+          <span className="font-semibold text-ok">+{gain}</span> with the top {fixes} fix{fixes === 1 ? "" : "es"}
+        </span>
+      </div>
+      <Tip label={`Now ${score} → ${after} after the top ${fixes} fix${fixes === 1 ? "" : "es"}`}>
+        <div className="flex h-3.5 w-full gap-[2px] overflow-hidden rounded-full bg-status-track">
+          <motion.div
+            className={`h-full rounded-l-full ${STATUS_FILL[status]}`}
+            initial={{ width: 0 }}
+            animate={{ width: `${score}%` }}
+            transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+          />
+          <motion.div
+            className="h-full rounded-r-full bg-status-good/45"
+            initial={{ width: 0 }}
+            animate={{ width: `${gain}%` }}
+            transition={{ duration: 0.9, delay: 1.0, ease: "easeOut" }}
+          />
+        </div>
+      </Tip>
+      <div className="flex justify-between text-xs text-muted">
+        <span>
+          Now <span className="font-semibold text-ink">{score}</span>
+        </span>
+        <span>
+          After fixes <span className="font-semibold text-ok">{after}</span>
+        </span>
+      </div>
     </div>
   );
 }
