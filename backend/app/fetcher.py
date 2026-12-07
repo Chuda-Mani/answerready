@@ -123,6 +123,14 @@ async def check_url_is_public(url: str, resolver: Resolver) -> None:
             )
 
 
+def make_client() -> httpx.AsyncClient:
+    """An httpx client with our time limits. One client can be shared for many pages."""
+    return httpx.AsyncClient(
+        timeout=httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT),
+        trust_env=False,  # ignore proxy settings from the environment
+    )
+
+
 async def fetch_url(
     url: str,
     *,
@@ -133,10 +141,7 @@ async def fetch_url(
     url = normalize_url(url)
     own_client = client is None
     if client is None:
-        client = httpx.AsyncClient(
-            timeout=httpx.Timeout(READ_TIMEOUT, connect=CONNECT_TIMEOUT),
-            trust_env=False,  # ignore proxy settings from the environment
-        )
+        client = make_client()
     try:
         async with asyncio.timeout(TOTAL_TIMEOUT):
             return await _fetch_following_redirects(url, client, resolver)

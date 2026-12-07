@@ -95,6 +95,8 @@ answerready/
     │   ├── fetcher.py        safe page downloader
     │   ├── parser.py         page reader (title, headings, text, links)
     │   ├── scoring.py        score out of 100 + issues list
+    │   ├── crawler.py        reads homepage + up to 15 pages (respects robots.txt)
+    │   ├── audit.py          runs every check, returns one report
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -110,6 +112,7 @@ answerready/
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         ├── test_scoring.py   tests for the score and issues
+        ├── test_crawler.py, test_audit.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -297,3 +300,17 @@ Git (from the main `answerready` folder):
   - Not done: **E** (split FAQ into visible text + schema), better in step 3 with the AI.
   - 11 new tests, 162 total. wordpress.org 52 → 50 (business 9 → 12, but llms.txt worth less);
     python.org 47.
+- **Step 2g-1, audit engine.**
+  - `crawler.py`: homepage + up to 15 internal pages, 5 at a time, 45 s limit. Respects robots.txt for
+    our own bot (AnswerReadyBot). Stops honestly if the site blocks us (401/403/429 or a bot-check page)
+    or its robots.txt forbids bots. Flags JavaScript-built homepages (little text, many scripts).
+  - `audit.py`: `run_audit(url)` runs robots.txt → llms.txt → pages → schema → score, reports progress
+    steps, returns one JSON-ready report with status `done` / `blocked` / `failed`.
+  - Answer-first now needs the business's **name before "is a / offers"** (or "We/Our ..."). Names come from
+    schema, title parts and domain (`name_keys`). python.org now finds "Python is a programming language..."
+    instead of the sentence about lists.
+  - **Bug the tests caught:** we fetched `/llms.txt` even when robots.txt forbade all bots. Now robots.txt is
+    read first and llms.txt only if allowed (else `not_checked`).
+  - 26 new tests, 188 total.
+- **Real audits:** wordpress.org 53 (15 pages, 6.8 s), python.org 45 (16 pages, 8.5 s); mayoclinic.org and
+  nytimes.com blocked us (403) → reported honestly, no made-up score.

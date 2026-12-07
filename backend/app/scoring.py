@@ -26,7 +26,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.checks.answer_first import AnswerFirstReport, check_answer_first
+from app.checks.answer_first import AnswerFirstReport, check_answer_first, name_keys
 from app.checks.llms_txt import LlmsTxtReport
 from app.checks.robots import CrawlerAccess, RobotsReport
 from app.checks.schema import BusinessInfo, StructuredDataReport
@@ -164,12 +164,16 @@ def compute_score(
     structured_pts = faq_pts + llms_pts + clean_pts
 
     # ----- 3. Answer-first (20) -----
-    answer = check_answer_first(pages[0]) if pages else AnswerFirstReport(None)
+    business = best_business(schemas)  # its name helps spot the business's own answer
+    if pages:
+        names = name_keys(pages[0], business.name if business else "")
+        answer = check_answer_first(pages[0], names)
+    else:
+        answer = AnswerFirstReport(None)
     answer_pts = _answer_points(answer.words_before_answer)
     lose(20 - answer_pts, lambda: _answer_issue(answer))
 
     # ----- 4. Business details (15) -----
-    business = _best_business(schemas)
     business_pts = 0
     if business:
         table = LOCAL_FIELD_POINTS if business.is_local else ONLINE_FIELD_POINTS
@@ -235,7 +239,7 @@ def is_noindex(meta_robots: str) -> bool:
     return "noindex" in tokens or "none" in tokens
 
 
-def _best_business(schemas: list[StructuredDataReport]) -> BusinessInfo | None:
+def best_business(schemas: list[StructuredDataReport]) -> BusinessInfo | None:
     found = [s.business for s in schemas if s.business]
     return max(found, key=lambda b: b.completeness) if found else None
 

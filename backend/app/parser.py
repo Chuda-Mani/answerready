@@ -105,7 +105,7 @@ def _meta_content(soup: BeautifulSoup, name: str) -> str:
     return ""
 
 
-def _same_site(host_a: str, host_b: str) -> bool:
+def same_site(host_a: str, host_b: str) -> bool:
     """example.com and www.example.com count as the same site."""
     return host_a.removeprefix("www.") == host_b.removeprefix("www.")
 
@@ -125,7 +125,7 @@ def _internal_links(soup: BeautifulSoup, page_url: str) -> list[str]:
         parts = urlsplit(absolute)
         if parts.scheme not in ("http", "https"):
             continue
-        if not _same_site(parts.hostname or "", page_host):
+        if not same_site(parts.hostname or "", page_host):
             continue
         if parts.path.lower().endswith(NON_PAGE_EXTENSIONS):
             continue

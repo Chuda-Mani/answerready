@@ -28,7 +28,9 @@ MARKDOWN_LINK = re.compile(r"\[[^\]]+\]\([^)\s]+\)")  # [text](url)
 @dataclass
 class LlmsTxtReport:
     url: str
-    status: str  # "found", "missing", "invalid" (HTML page or empty) or "unreachable"
+    # "found", "missing", "invalid" (HTML page or empty), "unreachable", or
+    # "not_checked" (the site's robots.txt doesn't let bots read it)
+    status: str
     has_title: bool = False  # first line is "# Something"
     has_summary: bool = False  # has a "> one-line summary"
     link_count: int = 0  # number of [text](url) links

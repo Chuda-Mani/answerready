@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from app.checks.answer_first import check_answer_first, is_direct_answer
+from app.checks.answer_first import (
+    check_answer_first,
+    is_about_business,
+    is_direct_answer,
+    name_keys,
+)
 from app.parser import parse_html
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -82,6 +87,52 @@ def test_words_are_counted_across_headings_and_paragraphs():
     report = check_answer_first(page)
     assert report.words_before_answer == 4 + 4 + 3
     assert report.answer_sentence == "Acme Plumbing is a 24-hour plumber in Pune."
+
+
+# ---------- the answer must be about this business ----------
+
+
+def test_name_keys_come_from_schema_title_and_domain():
+    page = parse_html(
+        "<title>BrightSmile Dental Clinic | Dentist in Vijayawada</title>",
+        "https://www.brightsmile-dental.example/",
+    )
+    assert name_keys(page) == ["brightsmile", "dentist"]
+    assert name_keys(page, "Smile Studio") == ["smile", "brightsmile", "dentist"]
+
+
+def test_name_keys_skip_generic_words():
+    page = parse_html("<title>Welcome to Python.org</title>", "https://www.python.org/")
+    assert name_keys(page) == ["python"]
+
+
+def test_sentence_about_something_else_is_not_the_answer():
+    page = parse_html(
+        "<title>Welcome to Python.org</title><body>"
+        "<p>Lists are one of the compound data types that Python understands.</p>"
+        "<p>Python is a programming language that lets you work quickly.</p></body>",
+        "https://www.python.org/",
+    )
+    report = check_answer_first(page, name_keys(page))
+    assert report.answer_sentence == "Python is a programming language that lets you work quickly."
+    assert report.words_before_answer == 11  # the skipped 11-word sentence about lists
+
+
+@pytest.mark.parametrize(
+    ("sentence", "expected"),
+    [
+        ("Sunrise Café is a bakery café in Pune.", True),  # accents don't matter
+        ("We offer fresh bread and cakes every day.", True),  # "we" = the business itself
+        ("Our bakery is a family business since 1990.", True),
+        ("Bread is a staple food that Sunrise loves.", False),  # name comes after "is a"
+    ],
+)
+def test_is_about_business(sentence, expected):
+    assert is_about_business(sentence, ["sunrise"]) is expected
+
+
+def test_without_names_any_direct_answer_counts():
+    assert is_about_business("Bread is a staple food in many homes.", []) is True
 
 
 def test_text_without_paragraph_tags_still_works():

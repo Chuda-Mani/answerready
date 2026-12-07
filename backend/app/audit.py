@@ -1,0 +1,134 @@
+"""Audit runner: runs every check on a site and returns one report, ready to send as JSON.
+
+Order (each step is reported through `on_progress` for the scanning screen):
+    1. crawlers  robots.txt and llms.txt
+    2. pages     homepage + up to 15 internal pages
+    3. schema    structured data on every page
+    4. score     score, areas and issues
+
+The result's "status" is:
+    "done"     full report
+    "blocked"  the site blocked our check, or its robots.txt forbids bots (we say so honestly)
+    "failed"   the site couldn't be reached or isn't a web page
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import asdict
+
+import httpx
+
+from app.checks.llms_txt import LlmsTxtReport, check_llms_txt, llms_txt_url_for
+from app.checks.robots import RobotsReport, check_robots, is_allowed
+from app.checks.schema import check_structured_data
+from app.crawler import OUR_BOT, SiteNotReadable, crawl_site
+from app.fetcher import Resolver, make_client, normalize_url, resolve_host
+from app.scoring import HOW_WE_SCORE, SCORING_VERSION, best_business, compute_score
+
+STEPS = [
+    ("crawlers", "Checking AI crawler access"),
+    ("pages", "Reading pages"),
+    ("schema", "Reading structured data"),
+    ("score", "Calculating score"),
+]
+
+JS_WARNING = (
+    "This site seems to build its pages with JavaScript. We read pages the way simple "
+    "crawlers do, without running scripts, so some content or schema may be missing from "
+    "this report. Many AI crawlers also don't run JavaScript, so that content may be "
+    "invisible to them too."
+)
+
+ProgressCallback = Callable[[str], None]
+
+
+async def run_audit(
+    url: str,
+    *,
+    client: httpx.AsyncClient | None = None,
+    resolver: Resolver = resolve_host,
+    on_progress: ProgressCallback | None = None,
+) -> dict:
+    """Audit one website. Raises BlockedURLError only for addresses we refuse to check."""
+    start_url = normalize_url(url)
+    progress = on_progress or (lambda step: None)
+    own_client = client is None
+    if client is None:
+        client = make_client()
+    try:
+        progress("crawlers")
+        # robots.txt first: it decides what our own bot may read, llms.txt included.
+        robots = await check_robots(start_url, client=client, resolver=resolver)
+        llms_url = llms_txt_url_for(start_url)
+        if is_allowed(robots.groups, OUR_BOT, "/llms.txt"):
+            llms = await check_llms_txt(start_url, client=client, resolver=resolver)
+        else:
+            llms = LlmsTxtReport(llms_url, "not_checked")
+
+        progress("pages")
+        try:
+            crawl = await crawl_site(start_url, robots, client=client, resolver=resolver)
+        except SiteNotReadable as exc:
+            status = "failed" if exc.reason == "unreachable" else "blocked"
+            return {
+                "status": status,
+                "reason": exc.reason,
+                "message": exc.message,
+                "url": start_url,
+                "crawlers": _crawlers(robots),
+                "robots_status": robots.status,
+            }
+    finally:
+        if own_client:
+            await client.aclose()
+
+    progress("schema")
+    schemas = [check_structured_data(c.html, c.page.url) for c in crawl.pages]
+
+    progress("score")
+    pages = [c.page for c in crawl.pages]
+    report = compute_score(pages, schemas, robots, llms)
+    business = best_business(schemas)
+
+    return {
+        "status": "done",
+        "url": start_url,
+        "final_url": pages[0].url,
+        "scoring_version": SCORING_VERSION,
+        "score": report.score,
+        "grade": report.grade,
+        "categories": [{**asdict(c), "percent": c.percent} for c in report.categories],
+        "issues": [asdict(i) for i in report.issues],
+        "warnings": [JS_WARNING] if crawl.js_warning else [],
+        "pages_read": len(pages),
+        "pages_skipped": crawl.skipped,
+        "crawlers": _crawlers(robots),
+        "robots_status": robots.status,
+        "llms_txt": {
+            "status": llms.status,
+            "has_title": llms.has_title,
+            "has_summary": llms.has_summary,
+            "link_count": llms.link_count,
+        },
+        "business": (
+            {**asdict(business), "missing_fields": business.missing_fields} if business else None
+        ),
+        "faq": [asdict(item) for s in schemas for item in s.faq],
+        "schema_types": sorted({t for s in schemas for t in s.types}),
+        "answer_first": {
+            "words_before_answer": report.answer_first.words_before_answer,
+            "answer_sentence": report.answer_first.answer_sentence,
+            "is_answer_first": report.answer_first.is_answer_first,
+        },
+        "titles": [asdict(t) for t in report.titles.pages],
+        "question_headings": report.question_headings,
+        "how_we_score": HOW_WE_SCORE,
+    }
+
+
+def _crawlers(robots: RobotsReport) -> list[dict]:
+    return [
+        {"bot": c.bot, "product": c.product, "group": c.group, "allowed": c.allowed}
+        for c in robots.crawlers
+    ]

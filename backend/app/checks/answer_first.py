@@ -8,14 +8,28 @@ We read the page's headings and paragraphs in order, split them into sentences,
 and find the first "direct answer" sentence: a statement (not a question) of a
 sensible length that describes what someone is or does ("X is a ...", "we offer ...").
 The result is how many words come before it. Plain rules, no AI, so it's repeatable.
+
+The sentence must be about *this business*: the business's name must come before the
+"is a / offers" part ("BrightSmile Dental is a ..."), or the sentence starts with
+"We" / "Our". The name comes from the business schema, the page title and the domain
+(see name_keys). Without this, "Lists are one of Python's data types" on python.org
+would wrongly count as the site's answer.
 """
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from app.parser import ParsedPage
+
+# Words that never identify a business on their own.
+NOT_A_NAME = {
+    "the", "and", "for", "welcome", "home", "homepage", "official", "site", "website",
+    "web", "www", "best", "top", "our", "your", "page", "online", "com", "net", "org",
+}  # fmt: skip
 
 GOOD_MAX_WORDS_BEFORE = 60  # an answer within the first ~60 words counts as answer-first
 MIN_ANSWER_WORDS = 5
@@ -54,11 +68,54 @@ def is_direct_answer(sentence: str) -> bool:
     )
 
 
-def check_answer_first(page: ParsedPage) -> AnswerFirstReport:
+def _plain(text: str) -> str:
+    """Lowercase without accents: 'Sunrise Café' -> 'sunrise cafe'."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower()
+
+
+def _first_name_word(text: str) -> str | None:
+    words = re.findall(r"[a-z0-9]+", _plain(text))
+    return next((w for w in words if len(w) >= 3 and w not in NOT_A_NAME), None)
+
+
+def name_keys(page: ParsedPage, business_name: str = "") -> list[str]:
+    """Words that identify the business, e.g. ['brightsmile', 'dentist'].
+
+    Taken from the business schema name, each part of the page title
+    ("BrightSmile Dental | Dentist in Vijayawada" has two parts) and the domain.
+    """
+    sources = [business_name, *re.split(r"\s+[|\-–—·•]\s+|:\s+", page.title)]
+    host = (urlsplit(page.url).hostname or "").removeprefix("www.")
+    sources.append(host.split(".")[0].replace("-", " "))
+    keys: list[str] = []
+    for source in sources:
+        key = _first_name_word(source)
+        if key and key not in keys:
+            keys.append(key)
+    return keys
+
+
+def is_about_business(sentence: str, names: list[str]) -> bool:
+    """Does the business's name come before the 'is a / offers' part (or 'We/Our ...')?"""
+    if not names:  # no name known: accept any direct answer
+        return True
+    plain = _plain(sentence).strip()
+    if re.match(r"(we|our)\b", plain):
+        return True
+    match = DIRECT_ANSWER.search(plain)
+    if not match:
+        return False
+    before = plain[: match.start()]
+    return any(re.search(rf"\b{re.escape(name)}\b", before) for name in names)
+
+
+def check_answer_first(page: ParsedPage, names: list[str] | None = None) -> AnswerFirstReport:
+    """Words before the first direct answer. With `names`, the answer must be about them."""
     words_so_far = 0
     for block in page.blocks:
         for sentence in SENTENCE_END.split(block):
-            if is_direct_answer(sentence):
+            if is_direct_answer(sentence) and is_about_business(sentence, names or []):
                 return AnswerFirstReport(words_so_far, sentence.strip())
             words_so_far += len(sentence.split())
     return AnswerFirstReport(None)

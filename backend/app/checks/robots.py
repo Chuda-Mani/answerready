@@ -74,6 +74,7 @@ class RobotsReport:
     robots_url: str
     status: str  # "found", "missing" (no file: all allowed) or "unreachable" (server error)
     crawlers: list[CrawlerAccess]
+    groups: list[RobotsGroup] = field(default_factory=list)  # parsed rules, for our own crawler
 
     @property
     def blocked_bots(self) -> list[str]:
@@ -173,7 +174,7 @@ async def check_robots(
         return _all_bots(url, "unreachable", allowed=False)
 
     if 200 <= result.status_code < 300:
-        return RobotsReport(url, "found", evaluate_robots(result.text))
+        return RobotsReport(url, "found", evaluate_robots(result.text), parse_robots(result.text))
     if 400 <= result.status_code < 500:  # 404 and friends: no file, everything allowed
         return _all_bots(url, "missing", allowed=True)
     return _all_bots(url, "unreachable", allowed=False)  # 5xx server error
