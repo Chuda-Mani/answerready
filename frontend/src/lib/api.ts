@@ -16,17 +16,45 @@ export interface JobStep {
   state: StepState;
 }
 
+export interface AuditIssue {
+  id: string;
+  severity: "critical" | "high" | "medium";
+  title: string;
+  detail: string;
+  points: number;
+}
+
+/** The finished report (the parts the screens use so far; step 4d adds the rest). */
+export interface AuditResult {
+  status: "done" | "blocked" | "failed";
+  reason?: string; // for blocked/failed: "blocked", "robots_disallow", "unreachable", "error"
+  message?: string; // plain-English explanation for blocked/failed
+  url: string;
+  score?: number;
+  grade?: string;
+  issues?: AuditIssue[];
+  pages_read?: number;
+  warnings?: string[];
+}
+
 export interface Job {
   id: string;
   url: string;
   status: JobStatus;
   created_at: string;
   steps: JobStep[];
-  result: Record<string, unknown> | null; // the full report; typed in detail in step 4d
+  result: AuditResult | null;
 }
 
 /** An error whose message is safe and friendly to show to visitors. */
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  readonly status?: number; // HTTP status, if the backend answered (404 = unknown check)
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.status = status;
+  }
+}
 
 const OFFLINE_MESSAGE = "We couldn't reach AnswerReady just now. Please try again in a moment.";
 
@@ -41,7 +69,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(OFFLINE_MESSAGE); // network down or backend not running
   }
   if (!response.ok) {
-    throw new ApiError(await friendlyError(response));
+    throw new ApiError(await friendlyError(response), response.status);
   }
   return (await response.json()) as T;
 }

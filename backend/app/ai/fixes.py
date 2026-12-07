@@ -49,6 +49,8 @@ Strict rules:
 - When a fact is missing (price, address, hours, years, names, phone), write a short
   placeholder in square brackets instead, like [your price] or [your city]. Never invent it.
 - Plain, friendly English. No hype, no promises of results.
+- When the business is a person, refer to them by name or as "they"; never guess "he"
+  or "she" from a name.
 
 Shape:
 {"faq": [{"question": "...?", "answer": "..."}],

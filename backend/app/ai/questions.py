@@ -61,7 +61,8 @@ Do this:
    For "answered" and "partly", copy a short exact quote from the site as evidence.
 4. Estimate how often people ask it: "high", "medium" or "low".
 
-Never invent facts about the business.
+Never invent facts about the business. When the business is a person, refer to them by
+name or as "they"; never guess "he" or "she".
 
 Shape:
 {{"business_type": "...", "location": "...", "local": true,

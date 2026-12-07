@@ -150,9 +150,9 @@ async def _read_homepage(url: str, client: httpx.AsyncClient, resolver: Resolver
     if looks_blocked(result, page):
         raise SiteNotReadable(
             "blocked",
-            f"This site blocked our check (it answered {result.status_code} or showed a "
-            "bot-check page), so we couldn't read it. This report can't judge its content. "
-            "Some AI crawlers may be blocked the same way.",
+            f"Its server refused our reader (it answered {result.status_code} or showed a "
+            "bot-check page), so we couldn't see its pages and can't judge its content. "
+            "Some AI crawlers may be turned away the same way.",
         )
     if result.status_code >= 400:
         raise SiteNotReadable(

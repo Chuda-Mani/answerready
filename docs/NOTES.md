@@ -435,4 +435,19 @@ Git (from the main `answerready` folder):
     download): empty box, "hello world", `ftp://` (backend refuses, its reason shown), `example.com` → moves
     to `/check/<id>`; phone width has 0 px sideways overflow.
   - **Lesson:** full-page screenshots showed blank sections because scroll fade-ins only start when scrolled
-    into view; scrolling gradually like a visitor showed everything. 3 new backend tests (283 total).
+    into view; scrolling gradually like a visitor showed everything. 3 new backend tests (283 total).- **First real check from the website failed: "We couldn't reach AnswerReady".** Causes: (1) `next dev` ran on
+  **3001** because 3000 was busy, and CORS only allowed 3000 → now any `localhost` / `127.0.0.1` port is
+  allowed (lookalike domains still refused, tested); (2) my earlier e2e test had used port 8000 too and its
+  clean-up broke the reload watcher of my running backend, leaving an **old copy holding port 8000** (two
+  listeners, Windows sent requests to the old one). Found with netstat; I stopped the leftover (PID 53400).
+  **Rule now: automated tests use ports 8001 / 3100 only.**
+- **First real report: my own portfolio** scored 20/100 (crawlers 20/20, everything else 0). Not answered:
+  how to contact me, freelance services/rates, where I'm based. The AI wrote "he" → prompts now say "use the
+  name or 'they'; never guess he/she".
+- **Step 4c, scanning screen** (`/check/<id>`): polls once a second; robot with a mint scan line; progress bar;
+  6 steps (waiting / spinner / ✓ / skipped); timer + rotating "Did you know?" tips; score count-up when done
+  (full report page = 4d); honest screens for blocked, robots-disallow, unreachable, expired (404) and offline.
+  - Next.js 16 keeps the previous page alive but **hidden** after navigation (instant Back), so tests must
+    match exact text. `next dev` builds into `.next/dev`, so `next build` can run at the same time.
+  - E2E on test ports: example.com finished in 11.9 s; mayoclinic.org → "This site blocked our check";
+    unknown id → "This check has expired"; phone 0 px overflow.

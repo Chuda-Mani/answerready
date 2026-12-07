@@ -72,6 +72,16 @@
 
   /* The robot gently floats up and down. */
   --animate-float: float 4.5s ease-in-out infinite;
+  /* A scan line sweeping over the robot's screen while a check runs. */
+  --animate-scan: scan 1.4s ease-in-out infinite alternate;
+  @keyframes scan {
+    0% {
+      top: 10%;
+    }
+    100% {
+      top: 86%;
+    }
+  }
   @keyframes float {
     0%,
     100% {

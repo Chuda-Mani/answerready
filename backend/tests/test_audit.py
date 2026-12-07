@@ -88,7 +88,7 @@ async def test_site_that_blocks_us_is_reported_honestly():
     result, steps = await audit(routes)
     assert result["status"] == "blocked"
     assert result["reason"] == "blocked"
-    assert "blocked our check" in result["message"]
+    assert "refused our reader" in result["message"]
     assert "score" not in result  # no made-up score for a site we couldn't read
     assert steps == ["crawlers", "pages"]
 

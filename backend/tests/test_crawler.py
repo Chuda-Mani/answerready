@@ -110,7 +110,7 @@ async def test_blocked_status(status):
     with pytest.raises(SiteNotReadable) as error:
         await crawl(lambda path: httpx.Response(status, html="<h1>Forbidden</h1>"))
     assert error.value.reason == "blocked"
-    assert "blocked our check" in error.value.message
+    assert "refused our reader" in error.value.message
 
 
 @pytest.mark.anyio

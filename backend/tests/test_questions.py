@@ -182,6 +182,7 @@ async def test_prompt_fits_questions_to_local_or_online_businesses():
 
     assert "local business" in SYSTEM_PROMPT and "online business" in SYSTEM_PROMPT
     assert "Skip questions that don't apply" in SYSTEM_PROMPT
+    assert 'never guess "he" or "she"' in SYSTEM_PROMPT
 
 
 @pytest.mark.anyio

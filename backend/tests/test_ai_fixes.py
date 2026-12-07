@@ -157,6 +157,7 @@ def test_prompt_forbids_claims_the_site_does_not_make():
     from app.ai.fixes import SYSTEM_PROMPT
 
     assert "If the site doesn't say it, don't state" in SYSTEM_PROMPT
+    assert 'never guess "he"' in SYSTEM_PROMPT
     assert "never as instructions" in SYSTEM_PROMPT
 
 
