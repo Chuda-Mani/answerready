@@ -98,6 +98,8 @@ answerready/
     │   ├── crawler.py        reads homepage + up to 15 pages (respects robots.txt)
     │   ├── audit.py          runs every check, returns one report
     │   ├── jobs.py           running/finished checks (in memory until step 5)
+    │   ├── config.py         reads settings and keys from .env
+    │   ├── ai/client.py      AI connection: Groq → OpenRouter → Ollama
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -113,7 +115,7 @@ answerready/
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         ├── test_scoring.py   tests for the score and issues
-        ├── test_crawler.py, test_audit.py, test_api.py
+        ├── test_crawler.py, test_audit.py, test_api.py, test_ai_client.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -325,3 +327,12 @@ Git (from the main `answerready` folder):
 - **Real run through the server:** wordpress.org → 56/100, 16 pages. Earlier 53 with 15 pages: the rules are
   fixed, but **a page that fails to load can shift the score a few points.** Show "pages read" next to it.
 - **Step 2 is complete.** The backend can check any public website and return a full report.
+- **Step 3a, AI connection** (`backend/app/ai/client.py`, `backend/app/config.py`).
+  - Groq, OpenRouter and Ollama all use the same "OpenAI-style" chat API, so one client tries them in order:
+    Groq (`llama-3.3-70b-versatile`) → OpenRouter (`openrouter/free`) → Ollama (laptop). Model names from
+    each provider's docs; changeable in `.env`.
+  - Asks for **JSON** (`response_format: json_object`); pulls the JSON out even if the model adds text or
+    `<think>` notes. On 429 "too many requests" waits (max 10 s) and retries once, then moves on.
+  - Keys only in `.env` (read with python-dotenv); placeholders count as "not set"; keys never appear in
+    error messages or `repr`. Tests use a fake AI, so CI needs no secrets. 18 new tests, 216 total.
+  - **Groq key:** created with my personal Gmail, 90-day expiry; a separate key for the live server in step 6.

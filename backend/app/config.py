@@ -1,0 +1,56 @@
+"""Settings from environment variables, filled from the .env file in the project root.
+
+Secret keys live ONLY in .env (never committed) or in the hosting platform's settings.
+Nothing in this project prints them.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]  # answerready/
+load_dotenv(PROJECT_ROOT / ".env", override=False)  # real environment variables win
+
+DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_OPENROUTER_MODEL = "openrouter/free"  # OpenRouter picks an available free model
+DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+
+
+@dataclass(frozen=True)
+class Settings:
+    groq_api_key: str = ""
+    groq_model: str = DEFAULT_GROQ_MODEL
+    openrouter_api_key: str = ""
+    openrouter_model: str = DEFAULT_OPENROUTER_MODEL
+    ollama_model: str = ""  # empty = don't use Ollama
+    ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
+
+    def __repr__(self) -> str:  # never show keys, even when debugging
+        return (
+            f"Settings(groq={'set' if self.groq_api_key else 'not set'}, "
+            f"openrouter={'set' if self.openrouter_api_key else 'not set'}, "
+            f"ollama_model={self.ollama_model!r})"
+        )
+
+
+def _env(name: str, default: str = "") -> str:
+    value = os.environ.get(name, "").strip()
+    # Treat the placeholder values from .env.example as "not set".
+    if not value or value.startswith("your-"):
+        return default
+    return value
+
+
+def get_settings() -> Settings:
+    return Settings(
+        groq_api_key=_env("GROQ_API_KEY"),
+        groq_model=_env("GROQ_MODEL", DEFAULT_GROQ_MODEL),
+        openrouter_api_key=_env("OPENROUTER_API_KEY"),
+        openrouter_model=_env("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL),
+        ollama_model=_env("OLLAMA_MODEL"),
+        ollama_base_url=_env("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL),
+    )

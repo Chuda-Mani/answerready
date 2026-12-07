@@ -9,6 +9,7 @@ dependencies = [
     "httpx>=0.27",  # downloads web pages (also used by FastAPI's TestClient)
     "beautifulsoup4>=4.12",  # reads HTML: titles, headings, text, links
     "extruct>=0.17",  # reads microdata (schema written as HTML attributes)
+    "python-dotenv>=1.0",  # reads secret keys from the .env file
 ]
 
 [project.optional-dependencies]
