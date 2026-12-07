@@ -102,6 +102,7 @@ answerready/
     │   ├── ai/client.py      AI connection: Groq → OpenRouter → Ollama
     │   ├── ai/questions.py   questions people ask AI + answered/partly/not answered
     │   ├── fixes.py          ready-to-paste fixes written by code
+    │   ├── ai/fixes.py       fixes drafted by AI (FAQ, answer paragraph, titles), checked by code
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -117,7 +118,7 @@ answerready/
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         ├── test_scoring.py   tests for the score and issues
-        ├── test_crawler.py, test_audit.py, test_api.py, test_ai_client.py, test_questions.py, test_fixes.py
+        ├── test_crawler.py, test_audit.py, test_api.py, test_ai_client.py, test_questions.py, test_fixes.py, test_ai_fixes.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -188,8 +189,8 @@ Git (from the main `answerready` folder):
 | 2e | llms.txt, answer-first, title checks | ✅ done |
 | 2f | Score calculator + issues list | ✅ done |
 | 2g | `POST /api/audits` endpoint | ✅ done |
-| 3 | AI: questions + fixes (Groq), validators | 🔨 next |
-| 4 | Frontend pages (Next.js) | ⏭️ |
+| 3 | AI: questions + fixes (Groq), validators | ✅ done |
+| 4 | Frontend pages (Next.js) | 🔨 next |
 | 5 | Email unlock, Supabase, 3 checks/day | ⏭️ |
 | 6 | Deploy (Vercel + Render), close the DNS-rebinding gap, demo video | ⏭️ |
 
@@ -372,3 +373,17 @@ Git (from the main `answerready` folder):
     "Welcome to Python.org" used as the name; "Home - Acme Bakery" gave no name; llms.txt repeated one shared
     description on every page; python.org got LocalBusiness. All fixed.
   - 25 new tests, 259 total.
+- **Step 3c-2, fixes drafted by AI** (`backend/app/ai/fixes.py`). One AI call drafts the FAQ answers (for the
+  questions the site doesn't answer, most-asked first), the 40–60 word answer-first paragraph and better titles.
+  Code checks each part and drops only what fails:
+  - **No invented numbers:** every price, time, year or phone digit must be on the site or inside `[brackets]`.
+  - FAQ: 8–80 word answers, ≥ 2 Q&As, built into FAQ schema **by code** + the same Q&As as visible HTML (search
+    engines expect schema to match visible text); AI text is HTML-escaped. Checked by our schema checker.
+  - Answer paragraph: 40–60 words, first sentence about the business. Titles: must pass our title check.
+  - Code + AI fixes merged and sorted like the issues (most serious first). New step "Writing fixes".
+  - **Honest limit:** code can't catch invented *claims in words* (python.org FAQ said Python "may run slower
+    than compiled languages", which the site never says). Prompt tightened ("if the site doesn't say it, don't
+    state it") and every AI fix says **"AI draft: check every fact before publishing."** I review before clients.
+  - Fake-AI bug: the test fake crashed when it ran out of answers; now it raises AIError like the real client.
+  - 21 new tests, 280 total. Real run: python.org full audit incl. AI questions + fixes ≈ 11 s.
+- **Step 3 is complete.** URL → score + issues + questions + ready-to-paste fixes.

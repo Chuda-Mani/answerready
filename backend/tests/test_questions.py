@@ -37,6 +37,8 @@ class FakeAI:
 
     async def complete_json(self, system, user, **kwargs):
         self.prompts.append((system, user))
+        if not self.answers:  # like the real client when every provider fails
+            raise AIError("no more prepared answers")
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
@@ -235,7 +237,7 @@ async def audit_with(ai):
 @pytest.mark.anyio
 async def test_audit_includes_questions():
     result, steps = await audit_with(FakeAI(GOOD_ANSWER))
-    assert steps[-1] == "questions"
+    assert steps[-2:] == ["questions", "fixes"]
     assert result["questions"]["status"] == "done"
     assert result["questions"]["business_type"] == "family dental clinic"
 

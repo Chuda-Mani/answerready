@@ -6,6 +6,7 @@ Order (each step is reported through `on_progress` for the scanning screen):
     3. schema    structured data on every page
     4. score     score, areas and issues
     5. questions questions people ask AI about the business (only if AI is set up)
+    6. fixes     ready-to-paste fixes: code writes some, AI drafts the rest (checked by code)
 
 The result's "status" is:
     "done"     full report
@@ -21,6 +22,7 @@ from dataclasses import asdict
 import httpx
 
 from app.ai.client import AIClient, AIError
+from app.ai.fixes import generate_ai_fixes
 from app.ai.questions import QuestionsError, generate_questions
 from app.checks.llms_txt import LlmsTxtReport, check_llms_txt, llms_txt_url_for
 from app.checks.robots import RobotsReport, check_robots, is_allowed
@@ -36,6 +38,7 @@ STEPS = [
     ("schema", "Reading structured data"),
     ("score", "Calculating score"),
     ("questions", "Finding questions people ask AI"),
+    ("fixes", "Writing fixes"),
 ]
 
 JS_WARNING = (
@@ -114,8 +117,9 @@ async def run_audit(
                 "are complete; try again later for the questions.",
             }
 
+    issue_ids = [issue.id for issue in report.issues]
     fixes = build_code_fixes(
-        [issue.id for issue in report.issues],
+        issue_ids,
         pages,
         robots,
         business,
@@ -123,7 +127,20 @@ async def run_audit(
         summary_sentence=report.answer_first.answer_sentence,
         local_hint=questions.get("local"),
     )
-
+    if ai is None or not ai.configured:
+        ai_fixes_status = "skipped"
+    else:
+        progress("fixes")
+        try:
+            fixes += await generate_ai_fixes(
+                ai, issue_ids, pages, schemas, business, report.titles, questions
+            )
+            ai_fixes_status = "done"
+        except AIError:
+            ai_fixes_status = "unavailable"
+    # Same order as the issues: most serious first.
+    position = {issue_id: n for n, issue_id in enumerate(issue_ids)}
+    fixes.sort(key=lambda fix: min(position.get(i, len(position)) for i in fix.issue_ids))
     return {
         "status": "done",
         "url": start_url,
@@ -158,6 +175,7 @@ async def run_audit(
         "question_headings": report.question_headings,
         "questions": questions,
         "fixes": [asdict(fix) for fix in fixes],
+        "ai_fixes_status": ai_fixes_status,  # "done", "skipped" (no AI) or "unavailable"
         "how_we_score": HOW_WE_SCORE,
     }
 

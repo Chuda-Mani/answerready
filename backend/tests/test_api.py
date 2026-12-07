@@ -8,7 +8,7 @@ from app.audit import run_audit
 from app.jobs import JobStore
 from app.main import app, get_audit_runner, get_job_store
 
-STEP_KEYS = ["crawlers", "pages", "schema", "score", "questions"]
+STEP_KEYS = ["crawlers", "pages", "schema", "score", "questions", "fixes"]
 
 
 @pytest.fixture
@@ -49,14 +49,14 @@ def test_start_answers_at_once_then_report_is_ready(store):
     job = started.json()
     assert job["status"] == "running"
     assert job["url"] == "https://dental.example"
-    assert states(job) == ["waiting"] * 5
+    assert states(job) == ["waiting"] * 6
     assert [s["label"] for s in job["steps"]][0] == "Checking AI crawler access"
 
     # (TestClient runs the background check before returning, so it's finished now.)
     finished = client.get(f"/api/audits/{job['id']}").json()
     assert finished["status"] == "done"
     assert finished["result"]["score"] == 74
-    assert states(finished) == ["done"] * 5
+    assert states(finished) == ["done"] * 6
 
 
 @pytest.mark.parametrize(
@@ -97,7 +97,7 @@ def test_blocked_site_marks_unfinished_steps_skipped(store):
     job_id = client.post("/api/audits", json={"url": "blocked.example"}).json()["id"]
     job = client.get(f"/api/audits/{job_id}").json()
     assert job["status"] == "blocked"
-    assert states(job) == ["done", "skipped", "skipped", "skipped", "skipped"]
+    assert states(job) == ["done", "skipped", "skipped", "skipped", "skipped", "skipped"]
 
 
 def test_unexpected_error_becomes_a_friendly_failure(store):
@@ -146,4 +146,4 @@ def test_real_audit_end_to_end(store):
     assert result["answer_first"]["words_before_answer"] == 0
     assert sum(i["points"] for i in result["issues"]) == 100 - result["score"]
     assert result["questions"]["status"] == "skipped"  # no AI set up in this test
-    assert states(job) == ["done", "done", "done", "done", "skipped"]
+    assert states(job) == ["done", "done", "done", "done", "skipped", "skipped"]
