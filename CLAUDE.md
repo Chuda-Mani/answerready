@@ -4,6 +4,12 @@ Personal project of Chuda Mani Kakarla. An AEO (Answer Engine Optimization) agen
 
 The clickable design prototype is `docs/prototype.html` (open it in a browser; turn on "Explain mode" for build notes). Build the real product to match it.
 
+## Brand
+
+- Name **AnswerReady**, brand line **"Be the answer."** (aspirational, never a promise of rankings).
+- Logo and mascot are one character: a friendly robot whose head is a speech bubble, dark screen face with mint eyes and a smile, antenna ending in a spark. Full version with antenna; simple version (no antenna) for tiny sizes. Source: `frontend/src/components/Logo.tsx`.
+- Colours: AnswerReady orange (`#C8431A` light / `#FF7A4A` dark, gradient `#FF8A57`→`#D2461B`), mint `#7DEBD0` as the second colour. Light and dark mode everywhere.
+
 ## Hard rules
 
 1. **Personal and independent.** This is NOT office work. Never copy code, prompts, configs or content from any employer repo (including any earlier AEO agent built at work). Write everything fresh.

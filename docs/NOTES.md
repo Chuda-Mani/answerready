@@ -407,4 +407,15 @@ Git (from the main `answerready` folder):
   - Light/dark with **next-themes**: follows the device, sun/moon button, remembered, no flash on load.
   - Checked with headless Edge screenshots (light, dark, and phones at 390/360 px inside frames, because
     Edge can't make a window that narrow).
-  - **Frontend CI:** lint + build on every push to `frontend/`.
+  - **Frontend CI:** lint + build on every push to `frontend/`.- **Brand refresh (my call, asked to pick the best).** Feedback: v1 logo (bubble + check) was clean but
+  common, and the page looked like a template. Memorable brands have *one character, one colour, one moment*:
+  - **Character:** logo = mascot = a friendly robot whose head is a speech bubble (the answer), dark screen face
+    with mint eyes + smile, antenna ending in a spark (AI). Full version (with antenna) and a simple version
+    (no antenna, bigger face) because the full one got muddy at 16 px. The 3D robot (4e) will match it.
+  - **Colour:** AnswerReady orange everywhere; mint `#7DEBD0` as second colour.
+  - **Moment (planned, 4d):** animated score reveal + a shareable score card ("My site is 56% AI-ready")
+    so every shared score advertises AnswerReady.
+  - **Brand line: "Be the answer."** Short, repeatable, no ranking promise. In hero, footer, page title.
+  - Brand rules added to CLAUDE.md. Checked by rendering the logo at 16–140 px on light and dark.
+- **Lesson:** a leftover `next start` server kept serving the old build (unstyled screenshot). Stopping
+  `npm` doesn't stop the Node process it starts; stop whatever listens on the port instead.

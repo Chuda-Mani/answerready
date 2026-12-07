@@ -9,9 +9,9 @@ export default function Home() {
         className="pointer-events-none absolute left-1/2 top-[-12rem] h-[32rem] w-[52rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
       />
       <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 py-24 text-center">
-        <LogoMark size={88} className="drop-shadow-[0_12px_24px_rgba(200,67,26,0.35)]" />
+        <LogoMark size={120} className="drop-shadow-[0_14px_28px_rgba(200,67,26,0.35)]" />
         <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
-          AI visibility checker
+          Be the answer · AI visibility checker
         </span>
         <h1 className="text-4xl font-extrabold leading-[1.08] sm:text-6xl">
           Is your website ready for <span className="text-accent">AI answers?</span>

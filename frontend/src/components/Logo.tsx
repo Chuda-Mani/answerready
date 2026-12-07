@@ -1,54 +1,79 @@
 import { useId } from "react";
 
 /**
- * The AnswerReady logo.
+ * The AnswerReady logo: a friendly robot whose head is a speech bubble.
  *
- * Mark: a friendly, rounded speech bubble (an "answer") holding a check mark ("ready").
- * The check ends in a small spark: a nod to AI. Warm orange, works on light and dark.
- * Wordmark: "Answer" in the text colour, "Ready" in the brand orange.
+ * - speech-bubble head with a tail: the "answer"
+ * - dark screen face with mint eyes and a smile: the friendly AI helper
+ * - antenna ending in a spark: the AI touch
+ * - AnswerReady orange; mint (#7DEBD0) is the second brand colour
+ *
+ * Two versions:
+ * - full   (default): with antenna, for the header, hero and the 3D mascot
+ * - simple: no antenna and a bigger face, for tiny sizes (browser tab, footer)
+ *
+ * Brand line: "Be the answer."
  */
 
-export function LogoMark({ size = 32, className = "" }: { size?: number; className?: string }) {
+const BUBBLE =
+  "M16 11h16c6.1 0 11 4.9 11 11v4c0 6.1-4.9 11-11 11H22l-7.6 6.8c-1.2 1.1-3.1.1-2.9-1.5l.6-5.6C8 35.6 5 31.4 5 26.5V22c0-6.1 4.9-11 11-11Z";
+const SPARK = "M24 0.8l1.3 3.1 3.1 1.3-3.1 1.3-1.3 3.1-1.3-3.1-3.1-1.3 3.1-1.3 1.3-3.1Z";
+const MINT = "#7DEBD0";
+const SCREEN = "#1A2130";
+
+export function LogoMark({
+  size = 32,
+  variant = "full",
+  className = "",
+}: {
+  size?: number;
+  variant?: "full" | "simple";
+  className?: string;
+}) {
   const gradientId = useId(); // unique per use, so two logos on one page don't clash
+  const simple = variant === "simple";
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 48 48"
+      viewBox={simple ? "3 9 42 38" : "0 0 48 48"}
       className={className}
       aria-hidden="true"
       focusable="false"
     >
       <defs>
-        <linearGradient id={gradientId} x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse">
+        <linearGradient id={gradientId} x1="6" y1="10" x2="40" y2="46" gradientUnits="userSpaceOnUse">
           <stop offset="0" stopColor="#FF8A57" />
           <stop offset="1" stopColor="#D2461B" />
         </linearGradient>
       </defs>
-      {/* Speech bubble with a little tail at the bottom left */}
-      <path
-        d="M16 4h16c6.6 0 12 5.4 12 12v6c0 6.6-5.4 12-12 12H22.5l-8.2 7.4c-1.3 1.2-3.3.2-3.1-1.5l.6-6.4C7.3 31.9 4 27.4 4 22v-6C4 9.4 9.4 4 16 4Z"
-        fill={`url(#${gradientId})`}
-      />
-      {/* Check mark */}
-      <path
-        d="M14.5 19.5l6 6 11.5-11.5"
-        fill="none"
-        stroke="#fff"
-        strokeWidth="4.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* The spark (AI) at the tip of the check */}
-      <path
-        d="M37 6.2l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2 1.2-3Z"
-        fill="#FFF4D6"
-      />
+      {!simple && (
+        <>
+          <path d="M24 11.5V7.2" stroke="#D2461B" strokeWidth="2.6" strokeLinecap="round" />
+          <path d={SPARK} fill="#FFB547" />
+        </>
+      )}
+      <path d={BUBBLE} fill={`url(#${gradientId})`} />
+      {simple ? (
+        <>
+          <rect x="9.5" y="14.8" width="29" height="18.4" rx="7" fill={SCREEN} />
+          <ellipse cx="18.6" cy="22.4" rx="2.9" ry="3.7" fill={MINT} />
+          <ellipse cx="29.4" cy="22.4" rx="2.9" ry="3.7" fill={MINT} />
+          <path d="M20.2 28.1q3.8 2.6 7.6 0" fill="none" stroke={MINT} strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <rect x="10.5" y="15.5" width="27" height="17" rx="6.5" fill={SCREEN} />
+          <ellipse cx="19" cy="22.6" rx="2.3" ry="3.1" fill={MINT} />
+          <ellipse cx="29" cy="22.6" rx="2.3" ry="3.1" fill={MINT} />
+          <path d="M20.6 27.6q3.4 2.5 6.8 0" fill="none" stroke={MINT} strokeWidth="1.8" strokeLinecap="round" />
+        </>
+      )}
     </svg>
   );
 }
 
-export function Logo({ size = 30 }: { size?: number }) {
+export function Logo({ size = 34 }: { size?: number }) {
   return (
     <span className="inline-flex items-center gap-2">
       <LogoMark size={size} />
