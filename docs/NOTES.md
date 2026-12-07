@@ -90,7 +90,8 @@ answerready/
 │   └── backend-ci.yml        GitHub's automatic checks
 ├── frontend/                   the website (Next.js 16 + Tailwind 4)
 │   ├── src/app/              pages, layout, globals.css (colours), icon.svg
-│   └── src/components/       Logo, ThemeToggle, header, footer
+│   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal (scroll fade-in), home/UrlForm
+│   └── src/lib/api.ts        talks to the backend (startAudit, getAudit)
 └── backend/
     ├── pyproject.toml        list of Python packages + test/lint settings
     ├── app/
@@ -418,4 +419,20 @@ Git (from the main `answerready` folder):
   - **Brand line: "Be the answer."** Short, repeatable, no ranking promise. In hero, footer, page title.
   - Brand rules added to CLAUDE.md. Checked by rendering the logo at 16–140 px on light and dark.
 - **Lesson:** a leftover `next start` server kept serving the old build (unstyled screenshot). Stopping
-  `npm` doesn't stop the Node process it starts; stop whatever listens on the port instead.
+  `npm` doesn't stop the Node process it starts; stop whatever listens on the port instead.- **Supabase (step 5):** a free online database to *remember* reports (shareable links), lead emails and the
+  3-checks-a-day counts. `SUPABASE_URL` + `SUPABASE_KEY` (backend only, secret). Not needed until step 5.
+- **Step 4b, home page + CORS.**
+  - **CORS** = the backend's list of websites allowed to call it from a browser. Only `http://localhost:3000`
+    for now (`ALLOWED_ORIGINS` in .env; add the real site address at launch). Tests prove another site is refused.
+  - `frontend/src/lib/api.ts`: `startAudit` / `getAudit`, friendly messages (backend's own 400 reason,
+    "couldn't reach AnswerReady" when it's down). Backend address from `NEXT_PUBLIC_API_URL`
+    (`frontend/.env.example`; NEXT_PUBLIC values are visible in the browser, so never secrets).
+  - Home page: floating robot, URL box (quick browser check, then backend), AI tools row, How it works (4 cards),
+    What we check (5 areas with points + honesty link to SCORING.md), dark "Be the answer." call to action.
+    **Motion** fade-ins on scroll, off for "reduce motion". `/check/<id>` placeholder inside `<Suspense>`
+    (Next 16 rule for pages that read the address).
+  - **End-to-end test with Playwright** driving the installed Edge (playwright-core in the scratchpad, no big
+    download): empty box, "hello world", `ftp://` (backend refuses, its reason shown), `example.com` → moves
+    to `/check/<id>`; phone width has 0 px sideways overflow.
+  - **Lesson:** full-page screenshots showed blank sections because scroll fade-ins only start when scrolled
+    into view; scrolling gradually like a visitor showed everything. 3 new backend tests (283 total).

@@ -1,29 +1,209 @@
+import { UrlForm } from "@/components/home/UrlForm";
 import { LogoMark } from "@/components/Logo";
+import { Reveal } from "@/components/Reveal";
+
+const ENGINES = ["ChatGPT", "Perplexity", "Claude", "Gemini", "Google AI Overviews", "Copilot"];
+
+const STEPS = [
+  {
+    title: "We read your site like an AI does",
+    text: "Your pages, headings, hidden structured data and the robots.txt rules AI crawlers follow.",
+    icon: <EyeIcon />,
+  },
+  {
+    title: "We score your AI readiness",
+    text: "Five areas, fixed rules, explained in plain words. The same site always gets the same score.",
+    icon: <GaugeIcon />,
+  },
+  {
+    title: "We find the questions people ask AI",
+    text: "What people ask about a business like yours, and whether your site actually answers it.",
+    icon: <ChatIcon />,
+  },
+  {
+    title: "You get fixes, ready to paste",
+    text: "FAQ schema, crawler rules, llms.txt, an answer-first intro. Facts we can't find stay as [blanks] for you.",
+    icon: <WandIcon />,
+  },
+];
+
+const AREAS = [
+  { name: "Crawler access", points: 20, text: "Can AI search tools get in? We read robots.txt and noindex tags." },
+  { name: "Structured data", points: 25, text: "FAQ and business schema: facts machines read directly. Plus llms.txt." },
+  { name: "Answer-first", points: 20, text: "Does your homepage say what you do within the first 60 words?" },
+  { name: "Business details", points: 15, text: "Name, phone, website, and address and hours if customers visit you." },
+  { name: "Question coverage", points: 20, text: "Do your pages answer the questions people really ask?" },
+];
 
 export default function Home() {
   return (
-    <section className="relative overflow-hidden">
-      {/* Soft, warm glow behind the hero */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-[-12rem] h-[32rem] w-[52rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
-      />
-      <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 py-24 text-center">
-        <LogoMark size={120} className="drop-shadow-[0_14px_28px_rgba(200,67,26,0.35)]" />
-        <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
-          Be the answer · AI visibility checker
-        </span>
-        <h1 className="text-4xl font-extrabold leading-[1.08] sm:text-6xl">
-          Is your website ready for <span className="text-accent">AI answers?</span>
-        </h1>
-        <p className="max-w-xl text-lg text-muted">
-          People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
-          See whether AI can find and quote you, and get the fixes written for you.
-        </p>
-        <p className="rounded-xl border border-dashed border-line bg-panel px-4 py-3 text-sm text-muted">
-          The website checker opens here in the next build step.
-        </p>
-      </div>
-    </section>
+    <>
+      {/* ---------- Hero ---------- */}
+      <section id="check" className="relative overflow-hidden">
+        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[56rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
+        />
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 pb-20 pt-16 text-center sm:pt-20">
+          <LogoMark size={128} className="animate-float drop-shadow-[0_16px_28px_rgba(200,67,26,0.35)]" />
+          <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
+            Be the answer · AI visibility checker
+          </span>
+          <h1 className="text-4xl font-extrabold leading-[1.06] sm:text-6xl">
+            Is your website ready for <span className="text-accent">AI answers?</span>
+          </h1>
+          <p className="max-w-xl text-lg text-muted">
+            People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
+            See whether AI can find and quote you, and get the fixes written for you.
+          </p>
+          <UrlForm />
+          <div aria-label="AI tools we check for" className="flex flex-wrap justify-center gap-2">
+            {ENGINES.map((engine) => (
+              <span
+                key={engine}
+                className="rounded-full border border-line bg-panel/70 px-3 py-1 text-xs font-medium text-muted"
+              >
+                {engine}
+              </span>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- How it works ---------- */}
+      <section id="how-it-works" className="scroll-mt-20 border-t border-line/70 bg-panel/40">
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">How it works</p>
+            <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">From your link to ready-to-paste fixes</h2>
+          </Reveal>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((step, index) => (
+              <Reveal key={step.title} delay={index * 0.08}>
+                <div className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-panel p-6 transition hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_40px_-20px_rgba(200,67,26,0.45)]">
+                  <div className="flex items-center justify-between">
+                    <span className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
+                      {step.icon}
+                    </span>
+                    <span className="font-mono text-sm font-medium text-muted">0{index + 1}</span>
+                  </div>
+                  <h3 className="text-lg font-bold leading-snug">{step.title}</h3>
+                  <p className="text-sm leading-relaxed text-muted">{step.text}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------- What we check ---------- */}
+      <section id="what-we-check" className="scroll-mt-20 border-t border-line/70">
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">What we check</p>
+            <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">Five areas. One AI readiness score.</h2>
+          </Reveal>
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            {AREAS.map((area, index) => (
+              <Reveal key={area.name} delay={index * 0.06}>
+                <div className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-panel p-5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="font-bold leading-snug lg:whitespace-nowrap">{area.name}</h3>
+                    <span className="font-mono text-sm font-semibold text-accent">{area.points}</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
+                    <div className="h-full rounded-full bg-accent" style={{ width: `${area.points * 4}%` }} />
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted">{area.text}</p>
+                </div>
+              </Reveal>
+            ))}
+          </div>
+          <Reveal className="mx-auto mt-8 max-w-2xl text-center text-sm text-muted">
+            A readiness score, not a ranking: no tool can promise that AI will quote you.{" "}
+            <a
+              href="https://github.com/Chuda-Mani/answerready/blob/main/docs/SCORING.md"
+              target="_blank"
+              rel="noreferrer"
+              className="font-medium text-accent underline-offset-4 hover:underline"
+            >
+              See exactly how we score
+            </a>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* ---------- Closing call to action ---------- */}
+      <section className="border-t border-line/70">
+        <div className="mx-auto max-w-6xl px-5 py-20">
+          <Reveal>
+            <div className="relative overflow-hidden rounded-3xl bg-code-bg px-6 py-14 text-center text-code-fg ring-1 ring-white/10 sm:px-12">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#ff7a4a]/25 blur-3xl"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-[#7debd0]/15 blur-3xl"
+              />
+              <LogoMark size={64} className="relative mx-auto mb-5" />
+              <h2 className="relative text-4xl font-extrabold text-white sm:text-5xl">Be the answer.</h2>
+              <p className="relative mx-auto mt-3 max-w-lg text-[#b8c3d1]">
+                Find out in 15 seconds what AI tools see on your website, and what to fix first.
+              </p>
+              <a
+                href="#check"
+                className="relative mt-7 inline-flex items-center gap-2 rounded-xl bg-[#ff7a4a] px-6 py-3 font-semibold text-[#140a05] transition hover:bg-[#ff9468]"
+              >
+                Check my site, free
+              </a>
+            </div>
+          </Reveal>
+        </div>
+      </section>
+    </>
+  );
+}
+
+/* ---------- small line icons ---------- */
+
+function Icon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+function EyeIcon() {
+  return (
+    <Icon>
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </Icon>
+  );
+}
+function GaugeIcon() {
+  return (
+    <Icon>
+      <path d="M4.5 18a9 9 0 1 1 15 0" />
+      <path d="M12 13l4-5" />
+      <circle cx="12" cy="13" r="1.2" />
+    </Icon>
+  );
+}
+function ChatIcon() {
+  return (
+    <Icon>
+      <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z" />
+      <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4M12 15.5h.01" />
+    </Icon>
+  );
+}
+function WandIcon() {
+  return (
+    <Icon>
+      <path d="M4 20 15 9M14 4v3M19 9h-3M17.5 5.5l-2 2M6 4l.5 1.5L8 6l-1.5.5L6 8l-.5-1.5L4 6l1.5-.5L6 4Z" />
+    </Icon>
   );
 }

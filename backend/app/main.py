@@ -9,10 +9,12 @@ from functools import partial
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.ai.client import AIClient
 from app.audit import run_audit
+from app.config import get_settings
 from app.fetcher import BlockedURLError, normalize_url
 from app.jobs import AuditRunner, JobStore, run_job
 
@@ -20,6 +22,14 @@ app = FastAPI(
     title="AnswerReady API",
     version="0.1.0",
     description="Checks how ready a website is for AI answer engines.",
+)
+
+# CORS: browsers only let websites on this list call the API. Only our own website.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(get_settings().allowed_origins),
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
 job_store = JobStore()

@@ -1,0 +1,115 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { ApiError, startAudit } from "@/lib/api";
+
+/** Quick checks in the browser, before asking the backend (which checks properly). */
+export function quickCheck(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return "Enter your website address, like yourbusiness.com.";
+  if (/\s/.test(value) || !value.includes(".")) {
+    return "That doesn't look like a website address. Try something like yourbusiness.com.";
+  }
+  return null;
+}
+
+export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
+  const router = useRouter();
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const problem = quickCheck(url);
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const job = await startAudit(url.trim());
+      router.push(`/check/${job.id}`);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="w-full max-w-xl">
+      <div className="group flex items-center gap-2 rounded-2xl border border-line bg-panel p-2 shadow-[0_10px_40px_-12px_rgba(14,23,38,0.25)] transition focus-within:border-accent focus-within:shadow-[0_10px_40px_-10px_rgba(200,67,26,0.35)]">
+        <GlobeIcon />
+        <label htmlFor="site-url" className="sr-only">
+          Your website address
+        </label>
+        <input
+          id="site-url"
+          type="text"
+          inputMode="url"
+          autoComplete="url"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoFocus={autoFocus}
+          placeholder="yourbusiness.com"
+          value={url}
+          onChange={(e) => {
+            setUrl(e.target.value);
+            if (error) setError(null);
+          }}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? "site-url-error" : "site-url-hint"}
+          className="min-w-0 flex-1 bg-transparent py-3 text-base text-ink outline-none placeholder:text-muted/70 focus-visible:outline-none sm:text-lg"
+        />
+        <button
+          type="submit"
+          disabled={busy}
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-on-accent transition hover:bg-accent-strong disabled:cursor-wait disabled:opacity-80 sm:px-5"
+        >
+          {busy ? (
+            <>
+              <Spinner /> Starting
+            </>
+          ) : (
+            <>
+              Check my site <ArrowIcon />
+            </>
+          )}
+        </button>
+      </div>
+      <p
+        id={error ? "site-url-error" : "site-url-hint"}
+        role={error ? "alert" : undefined}
+        className={`mt-3 min-h-6 text-sm ${error ? "font-medium text-bad" : "text-muted"}`}
+      >
+        {error ?? "Free · no sign-up · takes about 15 seconds"}
+      </p>
+    </form>
+  );
+}
+
+function GlobeIcon() {
+  return (
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="ml-2 hidden shrink-0 text-muted sm:block" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z" />
+    </svg>
+  );
+}
+
+function ArrowIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+function Spinner() {
+  return (
+    <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+  );
+}

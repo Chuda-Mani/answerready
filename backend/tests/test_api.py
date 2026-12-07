@@ -147,3 +147,30 @@ def test_real_audit_end_to_end(store):
     assert sum(i["points"] for i in result["issues"]) == 100 - result["score"]
     assert result["questions"]["status"] == "skipped"  # no AI set up in this test
     assert states(job) == ["done", "done", "done", "done", "skipped", "skipped"]
+
+
+# ---------- CORS: only our own website may call the API from a browser ----------
+
+
+def test_our_website_is_allowed(store):
+    response = client_with(finished_runner, store).options(
+        "/api/audits",
+        headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST"},
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_other_websites_are_not_allowed(store):
+    response = client_with(finished_runner, store).options(
+        "/api/audits",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_allowed_origins_from_env(monkeypatch):
+    from app.config import get_settings
+
+    monkeypatch.setenv("ALLOWED_ORIGINS", "http://localhost:3000, https://answerready.app/")
+    assert get_settings().allowed_origins == ("http://localhost:3000", "https://answerready.app")

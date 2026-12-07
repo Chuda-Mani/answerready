@@ -18,6 +18,7 @@ load_dotenv(PROJECT_ROOT / ".env", override=False)  # real environment variables
 DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"  # open-weight (Apache 2.0); Llama 3.3 was retired
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"  # OpenRouter picks an available free model
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_ALLOWED_ORIGINS = "http://localhost:3000"  # the website on my laptop
 
 
 @dataclass(frozen=True)
@@ -28,6 +29,8 @@ class Settings:
     openrouter_model: str = DEFAULT_OPENROUTER_MODEL
     ollama_model: str = ""  # empty = don't use Ollama
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
+    # Websites allowed to call this API from a browser (CORS). Comma-separated in .env.
+    allowed_origins: tuple[str, ...] = (DEFAULT_ALLOWED_ORIGINS,)
 
     def __repr__(self) -> str:  # never show keys, even when debugging
         return (
@@ -53,4 +56,9 @@ def get_settings() -> Settings:
         openrouter_model=_env("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL),
         ollama_model=_env("OLLAMA_MODEL"),
         ollama_base_url=_env("OLLAMA_BASE_URL", DEFAULT_OLLAMA_BASE_URL),
+        allowed_origins=tuple(
+            origin.strip().rstrip("/")
+            for origin in _env("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
+            if origin.strip()
+        ),
     )
