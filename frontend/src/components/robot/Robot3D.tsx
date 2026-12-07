@@ -14,7 +14,7 @@
 
 import { ContactShadows, RoundedBox } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 const ORANGE = "#ff7a45";
@@ -23,6 +23,14 @@ const SCREEN = "#1a2130";
 const MINT = "#7debd0";
 const BLUSH = "#ff8fa3";
 const SPARK = "#ffb547";
+
+/** Where to look instead of the mouse (e.g. the URL box while typing), -1..1 on each axis. */
+export interface Gaze {
+  active: boolean;
+  x: number;
+  y: number;
+  lastKeyAt: number; // performance.now() of the last key press: the robot nods
+}
 
 /** Mouse position over the whole window, -1..1 on each axis (not just over the canvas). */
 function useWindowPointer() {
@@ -79,9 +87,11 @@ function useSpark() {
   }, []);
 }
 
-function Robot() {
+function Robot({ gaze }: { gaze: RefObject<Gaze> }) {
   const root = useRef<THREE.Group>(null);
   const eyes = useRef<THREE.Group>(null);
+  const winkEye = useRef<THREE.Group>(null);
+  const nextWink = useRef(6);
   const spark = useRef<THREE.Mesh>(null);
   const pointer = useWindowPointer();
   const nextBlink = useRef(2);
@@ -98,9 +108,13 @@ function Robot() {
       if (sinceHop > 0 && sinceHop < 0.55) hop = Math.sin((sinceHop / 0.55) * Math.PI) * 0.22;
       if (sinceHop >= 0.55) nextHop.current = t + 5 + Math.random() * 4;
       root.current.position.y = Math.sin(t * 1.3) * 0.07 + hop;
-      // Turn towards the mouse (smoothed) and tilt the head gently from side to side.
-      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, pointer.current.x * 0.5, 4, delta);
-      root.current.rotation.x = THREE.MathUtils.damp(root.current.rotation.x, pointer.current.y * 0.28, 4, delta);
+      // Look at the URL box while typing, otherwise follow the mouse (smoothed).
+      const look = gaze.current.active ? gaze.current : pointer.current;
+      // A small nod on each key press.
+      const sinceKey = performance.now() - gaze.current.lastKeyAt;
+      const nod = gaze.current.active && sinceKey < 260 ? Math.sin((sinceKey / 260) * Math.PI) * 0.12 : 0;
+      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, look.x * 0.55, 5, delta);
+      root.current.rotation.x = THREE.MathUtils.damp(root.current.rotation.x, look.y * 0.32 + nod, 6, delta);
       root.current.rotation.z = Math.sin(t * 0.9) * 0.06;
     }
     if (eyes.current) {
@@ -109,6 +123,13 @@ function Robot() {
       const open = sinceBlink < 0 || sinceBlink > 0.15 ? 1 : 0.1;
       eyes.current.scale.y = THREE.MathUtils.damp(eyes.current.scale.y, open, 30, delta);
       if (sinceBlink > 0.15) nextBlink.current = t + 2.5 + Math.random() * 3;
+    }
+    if (winkEye.current) {
+      // Wink one eye every 7-13 seconds, holding it a little longer than a blink.
+      const sinceWink = t - nextWink.current;
+      const closed = sinceWink > 0 && sinceWink < 0.45;
+      winkEye.current.scale.y = THREE.MathUtils.damp(winkEye.current.scale.y, closed ? 0.12 : 1, 22, delta);
+      if (sinceWink >= 0.45) nextWink.current = t + 7 + Math.random() * 6;
     }
     if (spark.current) {
       spark.current.rotation.z = t * 0.8;
@@ -150,7 +171,7 @@ function Robot() {
       {/* Big glowing eyes, each with a little white sparkle */}
       <group ref={eyes} position={[0, 0.1, 0.665]}>
         {[-0.34, 0.34].map((x) => (
-          <group key={x} position={[x, 0, 0]}>
+          <group key={x} position={[x, 0, 0]} ref={x > 0 ? winkEye : undefined}>
             <mesh>
               <capsuleGeometry args={[0.145, 0.2, 10, 20]} />
               {glow(MINT)}
@@ -187,7 +208,15 @@ function Robot() {
   );
 }
 
-export default function Robot3D({ active, lowPower }: { active: boolean; lowPower: boolean }) {
+export default function Robot3D({
+  active,
+  lowPower,
+  gaze,
+}: {
+  active: boolean;
+  lowPower: boolean;
+  gaze: RefObject<Gaze>;
+}) {
   return (
     <Canvas
       // Pause drawing completely when the robot is off screen.
@@ -203,7 +232,7 @@ export default function Robot3D({ active, lowPower }: { active: boolean; lowPowe
       <directionalLight position={[-3, 1.5, 3]} intensity={0.8} />
       <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#ffb08f" />
       <pointLight position={[0, 0.1, 1.8]} intensity={0.5} color={MINT} distance={3} />
-      <Robot />
+      <Robot gaze={gaze} />
       <ContactShadows position={[0, -1.4, 0]} opacity={0.3} scale={5} blur={3} far={2.6} resolution={lowPower ? 256 : 512} />
     </Canvas>
   );

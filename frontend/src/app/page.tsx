@@ -44,30 +44,36 @@ export default function Home() {
         <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0" />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[56rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
+          className="pointer-events-none absolute right-[-10rem] top-[-14rem] h-[34rem] w-[48rem] rounded-full bg-accent/15 blur-3xl"
         />
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-5 px-5 pb-14 pt-4 text-center sm:pt-6">
-          <HeroRobot />
-          <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
-            Be the answer · AI visibility checker
-          </span>
-          <h1 className="text-[2.05rem] font-extrabold leading-[1.08] sm:text-[2.6rem] lg:text-[2.9rem]">
-            Is your website ready for <span className="text-accent">AI answers?</span>
-          </h1>
-          <p className="max-w-xl text-base text-muted sm:text-[1.05rem]">
-            People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
-            See whether AI can find and quote you, and get the fixes written for you.
-          </p>
-          <UrlForm />
-          <div aria-label="AI tools we check for" className="flex flex-wrap justify-center gap-2">
-            {ENGINES.map((engine) => (
-              <span
-                key={engine}
-                className="rounded-full border border-line bg-panel/70 px-3 py-1 text-xs font-medium text-muted"
-              >
-                {engine}
-              </span>
-            ))}
+        {/* Side by side on laptops (text + URL box left, robot right) so the robot can watch
+            you type; stacked on phones. */}
+        <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-10 lg:pb-16 lg:pt-10">
+          <div className="order-1 flex justify-center lg:order-2">
+            <HeroRobot />
+          </div>
+          <div className="order-2 flex flex-col items-center gap-5 text-center lg:order-1 lg:items-start lg:text-left">
+            <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
+              Be the answer · AI visibility checker
+            </span>
+            <h1 className="text-[2.05rem] font-extrabold leading-[1.08] sm:text-[2.6rem] lg:text-[2.9rem]">
+              Is your website ready for <span className="text-accent">AI answers?</span>
+            </h1>
+            <p className="max-w-xl text-base text-muted sm:text-[1.05rem]">
+              People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
+              See whether AI can find and quote you, and get the fixes written for you.
+            </p>
+            <UrlForm />
+            <div aria-label="AI tools we check for" className="flex flex-wrap justify-center gap-2 lg:justify-start">
+              {ENGINES.map((engine) => (
+                <span
+                  key={engine}
+                  className="rounded-full border border-line bg-panel/70 px-3 py-1 text-xs font-medium text-muted"
+                >
+                  {engine}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
       </section>

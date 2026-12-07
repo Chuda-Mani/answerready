@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ApiError, startAudit } from "@/lib/api";
+import { robotSignal } from "@/lib/robotSignal";
 
 /** Quick checks in the browser, before asking the backend (which checks properly). */
 export function quickCheck(raw: string): string | null {
@@ -56,8 +57,12 @@ export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
           autoFocus={autoFocus}
           placeholder="yourbusiness.com"
           value={url}
+          ref={(element) => robotSignal.setInput(element)}
+          onFocus={() => robotSignal.set({ focused: true })}
+          onBlur={() => robotSignal.set({ focused: false })}
           onChange={(e) => {
             setUrl(e.target.value);
+            robotSignal.set({ text: e.target.value, lastKeyAt: performance.now() });
             if (error) setError(null);
           }}
           aria-invalid={Boolean(error)}

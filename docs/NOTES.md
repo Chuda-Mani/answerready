@@ -91,7 +91,7 @@ answerready/
 ├── frontend/                   the website (Next.js 16 + Tailwind 4)
 │   ├── src/app/              pages, layout, globals.css (colours), icon.svg
 │   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal, home/UrlForm, report/, robot/ (3D robot)
-│   └── src/lib/api.ts        talks to the backend (startAudit, getAudit)
+│   └── src/lib/              api.ts (talks to the backend), robotSignal.ts (URL box → robot messages)
 └── backend/
     ├── pyproject.toml        list of Python packages + test/lint settings
     ├── app/
@@ -490,4 +490,15 @@ Git (from the main `answerready` folder):
     little clearcoat), bigger eyes with white sparkles, pink blush cheeks, softer wider smile, rounded tail, happy
     head tilt, a little hop every 5–9 s, softer lighting, antialiasing always on.
   - **Shorter page:** headline 46 px, section titles 30 px, body 16–17 px, ~30% less spacing, robot area 220 px.
-    Now 2.5 screens on a laptop, 4.1 on phones; robot + headline + URL box fit in the first view.
+    Now 2.5 screens on a laptop, 4.1 on phones; robot + headline + URL box fit in the first view.- **Step 4e-1b, the robot as a typing buddy** (asked: robot hidden while typing; it should watch the box, talk, wink).
+  - **Side-by-side hero on laptops** (text + URL box left, robot right; stacked on phones, robot 210 px): at
+    1280×650 the URL box ends at 426 px, so robot + box are visible together without scrolling.
+  - `lib/robotSignal.ts`: a tiny external store; the URL box reports focus, text and key presses.
+  - Robot **turns to look at the URL box** while it's focused and **nods on each key press**; **winks** one eye
+    every 7–13 s (plus normal blinks).
+  - **Speech bubble** (HTML, aria-hidden): idle messages every 5.5 s ("Hi there! 👋", "Paste your website and I'll
+    read it like an AI does.", ...), "Type your website, like yourbusiness.com ✍️" on focus, and
+    "Ooh, <site>! Press 'Check my site' when you're ready." once a site is typed. Grows upwards (anchored by its
+    bottom) so it never covers the robot; first message shows without waiting for an animation.
+  - Debugging lesson: a "missing" bubble on phone turned out to be the test (two software-3D pages in one browser);
+    asked the browser what was drawn there instead of guessing, then photographed with and without 3D.
