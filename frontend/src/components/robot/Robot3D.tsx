@@ -12,7 +12,7 @@
  * mouse. Loaded only in the browser, after the page is visible (see HeroRobot.tsx).
  */
 
-import { ContactShadows, RoundedBox } from "@react-three/drei";
+import { ContactShadows, RoundedBox, Sparkles } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -233,6 +233,9 @@ export default function Robot3D({
       <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#ffb08f" />
       <pointLight position={[0, 0.1, 1.8]} intensity={0.5} color={MINT} distance={3} />
       <Robot gaze={gaze} />
+      {/* Little glowing sparkles floating around the robot (fewer on phones) */}
+      <Sparkles count={lowPower ? 14 : 28} scale={[4.2, 3.2, 2]} size={3.2} speed={0.35} color="#ffb08f" opacity={0.9} />
+      <Sparkles count={lowPower ? 8 : 16} scale={[4.6, 3.4, 2]} size={2.6} speed={0.25} color={MINT} opacity={0.8} />
       <ContactShadows position={[0, -1.4, 0]} opacity={0.3} scale={5} blur={3} far={2.6} resolution={lowPower ? 256 : 512} />
     </Canvas>
   );

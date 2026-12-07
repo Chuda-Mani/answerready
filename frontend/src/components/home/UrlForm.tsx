@@ -42,7 +42,7 @@ export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="w-full max-w-xl">
-      <div className="group flex items-center gap-2 rounded-2xl border border-line bg-panel p-2 shadow-[0_10px_40px_-12px_rgba(14,23,38,0.25)] transition focus-within:border-accent focus-within:shadow-[0_10px_40px_-10px_rgba(200,67,26,0.35)]">
+      <div className="glass group flex items-center gap-2 rounded-2xl p-2 transition focus-within:border-accent focus-within:shadow-[0_14px_44px_-12px_rgba(232,88,42,0.55)]">
         <GlobeIcon />
         <label htmlFor="site-url" className="sr-only">
           Your website address
@@ -72,7 +72,7 @@ export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-on-accent transition hover:bg-accent-strong disabled:cursor-wait disabled:opacity-80 sm:px-5"
+          className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-[#c8431a] to-[#b8325a] px-4 py-3 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(214,60,104,0.8)] transition hover:brightness-110 disabled:cursor-wait disabled:opacity-80 sm:px-5"
         >
           {busy ? (
             <>

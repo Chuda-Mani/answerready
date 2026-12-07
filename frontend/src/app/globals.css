@@ -106,6 +106,87 @@
   }
 }
 
+/* ---------- Atmosphere: aurora, glass, gradient text, grain ---------- */
+/* In the components layer so Tailwind utilities (e.g. focus-within:border-accent) can override. */
+@layer components {
+
+/* Aurora: big soft colour blobs, blurred and slowly drifting (see components/Aurora.tsx). */
+.aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  --blob-a: rgba(255, 138, 87, 0.55); /* orange */
+  --blob-b: rgba(255, 107, 154, 0.38); /* coral pink */
+  --blob-c: rgba(125, 235, 208, 0.42); /* mint */
+  --blob-d: rgba(255, 209, 102, 0.35); /* warm yellow */
+}
+.dark .aurora,
+.aurora.aurora-night {
+  --blob-a: rgba(255, 122, 69, 0.42);
+  --blob-b: rgba(124, 92, 255, 0.38); /* violet, dark mode only */
+  --blob-c: rgba(125, 235, 208, 0.26);
+  --blob-d: rgba(255, 107, 154, 0.28);
+}
+.aurora > span {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(70px);
+  will-change: transform;
+}
+.aurora > span:nth-child(1) { width: 42rem; height: 30rem; right: -8rem; top: -10rem; background: var(--blob-a); animation: drift-1 22s ease-in-out infinite alternate; }
+.aurora > span:nth-child(2) { width: 30rem; height: 26rem; right: 18%; top: 30%; background: var(--blob-b); animation: drift-2 26s ease-in-out infinite alternate; }
+.aurora > span:nth-child(3) { width: 34rem; height: 26rem; left: -10rem; top: 20%; background: var(--blob-c); animation: drift-3 30s ease-in-out infinite alternate; }
+.aurora > span:nth-child(4) { width: 24rem; height: 20rem; left: 30%; top: -8rem; background: var(--blob-d); animation: drift-2 34s ease-in-out infinite alternate-reverse; }
+.aurora.aurora-soft > span { opacity: 0.55; }
+
+@keyframes drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(-6rem, 4rem) scale(1.12); } }
+@keyframes drift-2 { from { transform: translate(0, 0) scale(1); } to { transform: translate(5rem, -3rem) scale(0.92); } }
+@keyframes drift-3 { from { transform: translate(0, 0) scale(1.05); } to { transform: translate(6rem, 3rem) scale(0.95); } }
+
+/* Grain: a faint film texture so gradients look rich instead of flat. */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+}
+
+/* Frosted glass panels. */
+.glass {
+  background: color-mix(in srgb, var(--panel) 68%, transparent);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid color-mix(in srgb, var(--panel) 55%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in srgb, white 45%, transparent) inset,
+    0 20px 50px -28px rgba(14, 23, 38, 0.35);
+}
+.dark .glass {
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow:
+    0 1px 0 0 rgba(255, 255, 255, 0.06) inset,
+    0 24px 60px -30px rgba(0, 0, 0, 0.7);
+}
+
+/* Warm gradient text for headline accents (large bold text only: contrast >= 3:1). */
+.text-gradient {
+  background: linear-gradient(100deg, #e8582a 0%, #e0436f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.dark .text-gradient {
+  background: linear-gradient(100deg, #ff8a57 0%, #ff6b9a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+}
+
 /* Faint dot grid behind the hero, fading out towards the edges. */
 .hero-grid {
   background-image: radial-gradient(color-mix(in srgb, var(--ink) 14%, transparent) 1px, transparent 1px);

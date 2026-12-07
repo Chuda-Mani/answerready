@@ -1,3 +1,4 @@
+import { Aurora } from "@/components/Aurora";
 import { UrlForm } from "@/components/home/UrlForm";
 import { LogoMark } from "@/components/Logo";
 import { Reveal } from "@/components/Reveal";
@@ -41,11 +42,8 @@ export default function Home() {
     <>
       {/* ---------- Hero ---------- */}
       <section id="check" className="relative overflow-hidden">
-        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0" />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute right-[-10rem] top-[-14rem] h-[34rem] w-[48rem] rounded-full bg-accent/15 blur-3xl"
-        />
+        <Aurora />
+        <div aria-hidden="true" className="hero-grid pointer-events-none absolute inset-0 opacity-60" />
         {/* Side by side on laptops (text + URL box left, robot right) so the robot can watch
             you type; stacked on phones. */}
         <div className="relative mx-auto grid max-w-6xl items-center gap-6 px-5 pb-14 pt-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-10 lg:pb-16 lg:pt-10">
@@ -53,11 +51,12 @@ export default function Home() {
             <HeroRobot />
           </div>
           <div className="order-2 flex flex-col items-center gap-5 text-center lg:order-1 lg:items-start lg:text-left">
-            <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
+            <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
+              <span className="size-1.5 rounded-full bg-gradient-to-r from-[#ff8a57] to-[#ff6b9a]" aria-hidden="true" />
               Be the answer · AI visibility checker
             </span>
             <h1 className="text-[2.05rem] font-extrabold leading-[1.08] sm:text-[2.6rem] lg:text-[2.9rem]">
-              Is your website ready for <span className="text-accent">AI answers?</span>
+              Is your website ready for <span className="text-gradient">AI answers?</span>
             </h1>
             <p className="max-w-xl text-base text-muted sm:text-[1.05rem]">
               People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
@@ -68,7 +67,7 @@ export default function Home() {
               {ENGINES.map((engine) => (
                 <span
                   key={engine}
-                  className="rounded-full border border-line bg-panel/70 px-3 py-1 text-xs font-medium text-muted"
+                  className="glass rounded-full px-3 py-1 text-xs font-medium text-muted"
                 >
                   {engine}
                 </span>
@@ -79,8 +78,9 @@ export default function Home() {
       </section>
 
       {/* ---------- How it works ---------- */}
-      <section id="how-it-works" className="scroll-mt-20 border-t border-line/70 bg-panel/40">
-        <div className="mx-auto max-w-6xl px-5 py-14">
+      <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden border-t border-line/70">
+        <Aurora soft grain={false} />
+        <div className="relative mx-auto max-w-6xl px-5 py-14">
           <Reveal className="mx-auto mb-8 max-w-2xl text-center">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">How it works</p>
             <h2 className="mt-2 text-2xl font-extrabold sm:text-[1.9rem]">From your link to ready-to-paste fixes</h2>
@@ -88,9 +88,9 @@ export default function Home() {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, index) => (
               <Reveal key={step.title} delay={index * 0.08}>
-                <div className="flex h-full flex-col gap-2.5 rounded-2xl border border-line bg-panel p-5 transition hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_40px_-20px_rgba(200,67,26,0.45)]">
+                <div className="glass flex h-full flex-col gap-2.5 rounded-2xl p-5 transition duration-300 hover:-translate-y-1.5 hover:shadow-[0_24px_50px_-22px_rgba(232,88,42,0.55)]">
                   <div className="flex items-center justify-between">
-                    <span className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
+                    <span className="grid size-11 place-items-center rounded-xl bg-gradient-to-br from-[#ff8a57] to-[#e0436f] text-white shadow-[0_8px_20px_-8px_rgba(232,88,42,0.7)]">
                       {step.icon}
                     </span>
                     <span className="font-mono text-sm font-medium text-muted">0{index + 1}</span>
@@ -105,8 +105,9 @@ export default function Home() {
       </section>
 
       {/* ---------- What we check ---------- */}
-      <section id="what-we-check" className="scroll-mt-20 border-t border-line/70">
-        <div className="mx-auto max-w-6xl px-5 py-14">
+      <section id="what-we-check" className="relative scroll-mt-20 overflow-hidden border-t border-line/70">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#7debd0]/10 to-transparent" />
+        <div className="relative mx-auto max-w-6xl px-5 py-14">
           <Reveal className="mx-auto mb-8 max-w-2xl text-center">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">What we check</p>
             <h2 className="mt-2 text-2xl font-extrabold sm:text-[1.9rem]">Five areas. One AI readiness score.</h2>
@@ -114,13 +115,13 @@ export default function Home() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             {AREAS.map((area, index) => (
               <Reveal key={area.name} delay={index * 0.06}>
-                <div className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-panel p-5">
+                <div className="glass flex h-full flex-col gap-3 rounded-2xl p-5 transition duration-300 hover:-translate-y-1.5">
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="font-bold leading-snug lg:whitespace-nowrap">{area.name}</h3>
                     <span className="font-mono text-sm font-semibold text-accent">{area.points}</span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-line" aria-hidden="true">
-                    <div className="h-full rounded-full bg-accent" style={{ width: `${area.points * 4}%` }} />
+                    <div className="h-full rounded-full bg-gradient-to-r from-[#ff8a57] to-[#e0436f]" style={{ width: `${area.points * 4}%` }} />
                   </div>
                   <p className="text-sm leading-relaxed text-muted">{area.text}</p>
                 </div>
@@ -145,18 +146,11 @@ export default function Home() {
       <section className="border-t border-line/70">
         <div className="mx-auto max-w-6xl px-5 py-14">
           <Reveal>
-            <div className="relative overflow-hidden rounded-3xl bg-code-bg px-6 py-10 text-center text-code-fg ring-1 ring-white/10 sm:px-12">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#ff7a4a]/25 blur-3xl"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-[#7debd0]/15 blur-3xl"
-              />
+            <div className="relative overflow-hidden rounded-3xl bg-[#0b1017] px-6 py-12 text-center text-code-fg ring-1 ring-white/10 sm:px-12">
+              <Aurora night />
               <LogoMark size={52} className="relative mx-auto mb-4" />
               <h2 className="relative text-3xl font-extrabold text-white sm:text-4xl">Be the answer.</h2>
-              <p className="relative mx-auto mt-3 max-w-lg text-[#b8c3d1]">
+              <p className="relative mx-auto mt-3 max-w-lg text-[#d5dde7]">
                 Find out in 15 seconds what AI tools see on your website, and what to fix first.
               </p>
               <a
