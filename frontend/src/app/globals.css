@@ -22,6 +22,13 @@
   --bad-soft: #fbe4e4;
   --code-bg: #101826;
   --code-fg: #e3eaf2;
+  /* Status colours for charts and badges (validated: colour-blind safe as a set; always
+     shown with an icon + label because warning is light by design). */
+  --status-good: #0aac23;
+  --status-warning: #fbb315;
+  --status-serious: #f18a59;
+  --status-critical: #dc3c3d;
+  --status-track: #e7eaee; /* unfilled part of a meter */
   color-scheme: light;
 }
 
@@ -43,6 +50,7 @@
   --bad-soft: #3a1919;
   --code-bg: #070b11;
   --code-fg: #e3eaf2;
+  --status-track: #263244;
   color-scheme: dark;
 }
 
@@ -65,6 +73,11 @@
   --color-bad-soft: var(--bad-soft);
   --color-code-bg: var(--code-bg);
   --color-code-fg: var(--code-fg);
+  --color-status-good: var(--status-good);
+  --color-status-warning: var(--status-warning);
+  --color-status-serious: var(--status-serious);
+  --color-status-critical: var(--status-critical);
+  --color-status-track: var(--status-track);
 
   --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;

@@ -24,17 +24,83 @@ export interface AuditIssue {
   points: number;
 }
 
-/** The finished report (the parts the screens use so far; step 4d adds the rest). */
+export interface AuditCategory {
+  key: string;
+  label: string;
+  points: number;
+  max_points: number;
+  percent: number;
+}
+
+export interface Crawler {
+  bot: string;
+  product: string;
+  group: "search" | "training" | "user";
+  allowed: boolean;
+}
+
+export interface Question {
+  question: string;
+  asked: "high" | "medium" | "low";
+  status: "answered" | "partly" | "not_answered";
+  evidence: string;
+}
+
+export interface QuestionsSection {
+  status: "done" | "skipped" | "unavailable";
+  message?: string;
+  business_type?: string;
+  location?: string;
+  questions?: Question[];
+  counts?: Record<Question["status"], number>;
+}
+
+export interface Fix {
+  id: string;
+  issue_ids: string[];
+  title: string;
+  where: string;
+  code: string;
+  written_by: "code" | "ai";
+  placeholders: string[];
+}
+
+export interface BusinessDetails {
+  type: string;
+  name: string;
+  address: string;
+  telephone: string;
+  opening_hours: string;
+  url: string;
+  missing_fields: string[];
+}
+
+/** The report from POST /api/audits (see backend/app/audit.py). */
 export interface AuditResult {
   status: "done" | "blocked" | "failed";
   reason?: string; // for blocked/failed: "blocked", "robots_disallow", "unreachable", "error"
   message?: string; // plain-English explanation for blocked/failed
   url: string;
+  final_url?: string;
+  scoring_version?: string;
   score?: number;
   grade?: string;
+  categories?: AuditCategory[];
   issues?: AuditIssue[];
-  pages_read?: number;
   warnings?: string[];
+  pages_read?: number;
+  pages_skipped?: number;
+  crawlers?: Crawler[];
+  robots_status?: string;
+  llms_txt?: { status: string; has_title: boolean; has_summary: boolean; link_count: number };
+  business?: BusinessDetails | null;
+  schema_types?: string[];
+  answer_first?: { words_before_answer: number | null; answer_sentence: string; is_answer_first: boolean };
+  titles?: { url: string; title: string; problems: string[] }[];
+  questions?: QuestionsSection;
+  fixes?: Fix[];
+  ai_fixes_status?: "done" | "skipped" | "unavailable";
+  how_we_score?: string[];
 }
 
 export interface Job {

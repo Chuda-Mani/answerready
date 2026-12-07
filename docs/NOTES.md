@@ -90,7 +90,7 @@ answerready/
 │   └── backend-ci.yml        GitHub's automatic checks
 ├── frontend/                   the website (Next.js 16 + Tailwind 4)
 │   ├── src/app/              pages, layout, globals.css (colours), icon.svg
-│   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal (scroll fade-in), home/UrlForm
+│   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal, home/UrlForm, report/ (the report)
 │   └── src/lib/api.ts        talks to the backend (startAudit, getAudit)
 └── backend/
     ├── pyproject.toml        list of Python packages + test/lint settings
@@ -450,4 +450,22 @@ Git (from the main `answerready` folder):
   - Next.js 16 keeps the previous page alive but **hidden** after navigation (instant Back), so tests must
     match exact text. `next dev` builds into `.next/dev`, so `next build` can run at the same time.
   - E2E on test ports: example.com finished in 11.9 s; mayoclinic.org → "This site blocked our check";
-    unknown id → "This check has expired"; phone 0 px overflow.
+    unknown id → "This check has expired"; phone 0 px overflow.- **Step 4d-1, the report** (`frontend/src/components/report/`), shown on `/check/<id>` when the check is done.
+  - Followed the **dataviz guidelines** (read before writing chart code): pick the form first, colour last,
+    *validate colours with the script, never by eye*. This changed my plan:
+    - 5 areas → **meter list** (name, bar, "12/20"), not a radar chart (radars are hard to read precisely).
+    - Questions → **tall segmented bar** (answered / partly / not) + legend + the full list as table view, not a donut.
+    - Points per fix → **ranked bars**, largest first, one hue (brand orange), "+17" at the tip.
+    - Score → one **hero number** (same sans font, proportional digits) inside a ring meter; "Now 45 → Fix the top 3: 97"
+      (not "after all fixes", which is always 100 by design).
+    - AI bots → grid with ✓/✕ **icon + label**.
+  - **Validator caught a real problem:** my old green/amber/red failed colour-blind separation (4.8, needs ≥ 8) and
+    normal-vision distinctness (13.5, needs ≥ 15). Switched charts/badges to the validated status set
+    (#0aac23 / #fbb315 / #dc3c3d): 8.9 and 26.4. Amber is light by design → always icon + label.
+  - No chart library needed: plain HTML/SVG (lighter, full light/dark control). Recharts skipped.
+  - Tabs: Issues (points chart + cards), Questions (bar + list with evidence), Fixes (copy buttons, `[placeholders]`
+    highlighted, "AI draft" labels, copy all), AI bots (search / training / user). "How this score works" at the end.
+  - Fixed during testing: Tailwind can't see class names built in code (icon circles had no colour) → write them
+    out in full; PowerShell treats `[id]` as a wildcard → use literal paths; evidence had double quotes → backend
+    strips them; long fix lines → wrap; phone tabs hid Fixes/AI bots → short names, counts hidden on phones.
+  - E2E (test ports): python.org report, every tab, light/dark/phone, copy button really copies; 0 page errors.

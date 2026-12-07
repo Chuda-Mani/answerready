@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { CountUp } from "@/components/CountUp";
+import { Report } from "@/components/report/Report";
 import { ScanningRobot } from "@/components/ScanningRobot";
 import { ApiError, getAudit, type Job, type JobStep } from "@/lib/api";
 
@@ -71,12 +71,13 @@ export function CheckProgress() {
   }, [id]);
 
   if (problem) return <ProblemCard problem={problem} />;
+  if (job?.status === "done" && job.result) return <Report job={job} />;
 
   const host = job ? hostOf(job.url) : "your site";
   const running = !job || job.status === "running";
 
   return (
-    <div className="flex flex-col items-center gap-7 text-center">
+    <div className="mx-auto flex max-w-2xl flex-col items-center gap-7 text-center">
       <ScanningRobot active={running} />
       <div className="flex flex-col gap-2">
         <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">
@@ -85,9 +86,8 @@ export function CheckProgress() {
         <h1 className="break-all text-3xl font-extrabold sm:text-4xl">{host}</h1>
       </div>
 
-      {job?.status === "done" && job.result ? (
-        <FinishedCard job={job} />
-      ) : job && job.status !== "running" && job.result ? (
+      {job && job.status !== "running" && job.result ? (
+
         <EndedEarlyCard job={job} />
       ) : (
         <>
@@ -218,39 +218,6 @@ function RunningFooter() {
 
 /* ---------- when it ends ---------- */
 
-function FinishedCard({ job }: { job: Job }) {
-  const result = job.result!;
-  const score = result.score ?? 0;
-  const color = score >= 70 ? "text-ok" : score >= 45 ? "text-warn" : "text-bad";
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="flex w-full max-w-md flex-col items-center gap-4 rounded-3xl border border-line bg-panel p-8"
-    >
-      <p className="text-sm font-medium text-muted">AI readiness score</p>
-      <p className={`font-display text-7xl font-extrabold tabular-nums ${color}`}>
-        <CountUp to={score} />
-        <span className="text-2xl text-muted">/100</span>
-      </p>
-      <p className={`font-semibold ${color}`}>{result.grade}</p>
-      <p className="text-sm text-muted">
-        {result.issues?.length ?? 0} issues found · {result.pages_read ?? 1} page
-        {(result.pages_read ?? 1) === 1 ? "" : "s"} read
-      </p>
-      {result.warnings?.map((warning) => (
-        <p key={warning} className="rounded-xl bg-warn-soft px-4 py-3 text-left text-sm text-warn">
-          {warning}
-        </p>
-      ))}
-      <p className="text-xs text-muted">The full report page arrives in the next build step.</p>
-      <Link href="/" className="font-medium text-accent underline-offset-4 hover:underline">
-        Check another site
-      </Link>
-    </motion.div>
-  );
-}
-
 function EndedEarlyCard({ job }: { job: Job }) {
   const result = job.result!;
   const title =
@@ -275,7 +242,7 @@ function EndedEarlyCard({ job }: { job: Job }) {
 
 function ProblemCard({ problem }: { problem: Problem }) {
   return (
-    <div role="alert" className="flex flex-col items-center gap-5 text-center">
+    <div role="alert" className="mx-auto flex max-w-2xl flex-col items-center gap-5 text-center">
       <ScanningRobot active={false} />
       <h1 className="text-3xl font-extrabold">
         {problem.kind === "expired" ? "This check has expired" : "We lost the connection"}

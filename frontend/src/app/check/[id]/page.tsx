@@ -9,7 +9,7 @@ import { CheckProgress } from "./CheckProgress";
  */
 export default function CheckPage() {
   return (
-    <section className="mx-auto max-w-2xl px-5 py-20">
+    <section className="mx-auto max-w-6xl px-5 py-12 sm:py-16">
       <Suspense fallback={<p className="text-muted">Loading your check...</p>}>
         <CheckProgress />
       </Suspense>

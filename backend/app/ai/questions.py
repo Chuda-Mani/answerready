@@ -196,7 +196,8 @@ def validate_questions(data: dict, site_text: str) -> QuestionsResult:
         seen.add(text.lower())
 
         status = _status(item.get("status"))
-        evidence = clean_text(str(item.get("evidence") or ""))[:300]
+        # Models often wrap the quote in quote marks; the website adds its own.
+        evidence = clean_text(str(item.get("evidence") or "")).strip("\"'“”‘’ ")[:300]
         if status != "not_answered" and not evidence_is_real(evidence, site_text):
             # The AI claims an answer it can't show in the site text: lower the status.
             status = "partly" if status == "answered" else "not_answered"

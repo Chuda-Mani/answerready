@@ -151,6 +151,20 @@ def test_local_flag(value, expected):
     assert validate_questions(answer, SITE_TEXT).local is expected
 
 
+def test_quote_marks_around_evidence_are_removed():
+    answer = {
+        "questions": [
+            q("When are they open?", "answered", '"open Monday to Saturday, 9 AM to 7 PM"'),
+            q("Do they offer braces?"),
+            q("Do they take insurance?"),
+        ]
+    }
+    assert (
+        validate_questions(answer, SITE_TEXT).questions[0].evidence
+        == "open Monday to Saturday, 9 AM to 7 PM"
+    )
+
+
 def test_at_most_ten_questions():
     answer = {"questions": [q(f"Question number {n}?") for n in range(25)]}
     assert len(validate_questions(answer, SITE_TEXT).questions) == 10
