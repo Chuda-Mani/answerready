@@ -2,13 +2,14 @@
 
 /**
  * The AnswerReady robot in 3D (Three.js via React Three Fiber), built only from simple
- * shapes in code so it matches the logo exactly and needs no model file:
+ * shapes in code so it matches the logo and needs no model file. Designed to be cute:
  *
- *   speech-bubble head (rounded box + tail) · dark screen · glowing mint eyes and smile
- *   · antenna with a glowing amber spark
+ *   squishy rounded speech-bubble head · soft matte "toy" finish · dark screen face with
+ *   big glowing mint eyes (with a little sparkle), pink blush cheeks and a smile ·
+ *   rounded tail · antenna with a twinkling amber spark
  *
- * It floats, blinks, turns to follow the mouse, and the spark twinkles. This file is
- * loaded only in the browser, after the page is already visible (see HeroRobot.tsx).
+ * It floats with a happy head tilt, blinks, hops now and then, and turns to follow the
+ * mouse. Loaded only in the browser, after the page is visible (see HeroRobot.tsx).
  */
 
 import { ContactShadows, RoundedBox } from "@react-three/drei";
@@ -17,9 +18,10 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
 const ORANGE = "#ff7a45";
-const ORANGE_DARK = "#e8582a";
+const ORANGE_SHEEN = "#ffd2bd";
 const SCREEN = "#1a2130";
 const MINT = "#7debd0";
+const BLUSH = "#ff8fa3";
 const SPARK = "#ffb547";
 
 /** Mouse position over the whole window, -1..1 on each axis (not just over the canvas). */
@@ -36,92 +38,150 @@ function useWindowPointer() {
   return pointer;
 }
 
+/** A flat rectangle with round corners, given a little depth: the robot's screen. */
+function useRoundedScreen(width: number, height: number, radius: number) {
+  return useMemo(() => {
+    const x = -width / 2;
+    const y = -height / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(x + radius, y);
+    shape.lineTo(x + width - radius, y);
+    shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+    shape.lineTo(x + width, y + height - radius);
+    shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+    shape.lineTo(x + radius, y + height);
+    shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+    shape.lineTo(x, y + radius);
+    shape.quadraticCurveTo(x, y, x + radius, y);
+    return new THREE.ExtrudeGeometry(shape, {
+      depth: 0.06,
+      bevelEnabled: true,
+      bevelSize: 0.03,
+      bevelThickness: 0.03,
+      bevelSegments: 6,
+      curveSegments: 24,
+    });
+  }, [width, height, radius]);
+}
+
+/** A 4-point star for the spark, extruded with soft bevels. */
+function useSpark() {
+  return useMemo(() => {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 8; i++) {
+      const radius = i % 2 === 0 ? 0.2 : 0.07;
+      const angle = (i / 8) * Math.PI * 2 + Math.PI / 2;
+      if (i === 0) shape.moveTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+      else shape.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
+    }
+    shape.closePath();
+    return new THREE.ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: true, bevelSize: 0.025, bevelThickness: 0.025, bevelSegments: 4 });
+  }, []);
+}
+
 function Robot() {
   const root = useRef<THREE.Group>(null);
   const eyes = useRef<THREE.Group>(null);
   const spark = useRef<THREE.Mesh>(null);
   const pointer = useWindowPointer();
   const nextBlink = useRef(2);
-
-  // A 4-point star for the spark, extruded so it has a little depth.
-  const sparkGeometry = useMemo(() => {
-    const shape = new THREE.Shape();
-    const outer = 0.2;
-    const inner = 0.06;
-    for (let i = 0; i < 8; i++) {
-      const radius = i % 2 === 0 ? outer : inner;
-      const angle = (i / 8) * Math.PI * 2 + Math.PI / 2;
-      const x = Math.cos(angle) * radius;
-      const y = Math.sin(angle) * radius;
-      if (i === 0) shape.moveTo(x, y);
-      else shape.lineTo(x, y);
-    }
-    shape.closePath();
-    return new THREE.ExtrudeGeometry(shape, { depth: 0.06, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2 });
-  }, []);
+  const nextHop = useRef(4);
+  const screen = useRoundedScreen(1.5, 1.02, 0.34);
+  const sparkShape = useSpark();
 
   useFrame((state, delta) => {
     const t = state.clock.elapsedTime;
     if (root.current) {
-      // Gentle float, and turn towards the mouse (smoothed).
-      root.current.position.y = Math.sin(t * 1.3) * 0.08;
-      const targetY = pointer.current.x * 0.55;
-      const targetX = pointer.current.y * 0.3;
-      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, targetY, 4, delta);
-      root.current.rotation.x = THREE.MathUtils.damp(root.current.rotation.x, targetX, 4, delta);
+      // Float, with a happy little hop every 5-9 seconds.
+      let hop = 0;
+      const sinceHop = t - nextHop.current;
+      if (sinceHop > 0 && sinceHop < 0.55) hop = Math.sin((sinceHop / 0.55) * Math.PI) * 0.22;
+      if (sinceHop >= 0.55) nextHop.current = t + 5 + Math.random() * 4;
+      root.current.position.y = Math.sin(t * 1.3) * 0.07 + hop;
+      // Turn towards the mouse (smoothed) and tilt the head gently from side to side.
+      root.current.rotation.y = THREE.MathUtils.damp(root.current.rotation.y, pointer.current.x * 0.5, 4, delta);
+      root.current.rotation.x = THREE.MathUtils.damp(root.current.rotation.x, pointer.current.y * 0.28, 4, delta);
+      root.current.rotation.z = Math.sin(t * 0.9) * 0.06;
     }
     if (eyes.current) {
       // Blink every 2.5-5.5 seconds: squash the eyes for a moment.
       const sinceBlink = t - nextBlink.current;
-      const open = sinceBlink < 0 || sinceBlink > 0.16 ? 1 : 0.12;
+      const open = sinceBlink < 0 || sinceBlink > 0.15 ? 1 : 0.1;
       eyes.current.scale.y = THREE.MathUtils.damp(eyes.current.scale.y, open, 30, delta);
-      if (sinceBlink > 0.16) nextBlink.current = t + 2.5 + Math.random() * 3;
+      if (sinceBlink > 0.15) nextBlink.current = t + 2.5 + Math.random() * 3;
     }
     if (spark.current) {
       spark.current.rotation.z = t * 0.8;
-      const pulse = 1 + Math.sin(t * 3.2) * 0.12;
-      spark.current.scale.setScalar(pulse);
+      spark.current.scale.setScalar(1 + Math.sin(t * 3.2) * 0.12);
     }
   });
 
+  const softToy = (
+    <meshPhysicalMaterial
+      color={ORANGE}
+      roughness={0.55}
+      clearcoat={0.15}
+      clearcoatRoughness={0.6}
+      sheen={0.6}
+      sheenColor={ORANGE_SHEEN}
+      sheenRoughness={0.6}
+    />
+  );
+  const glow = (colour: string, intensity = 1.5) => (
+    <meshStandardMaterial color={colour} emissive={colour} emissiveIntensity={intensity} toneMapped={false} />
+  );
+
   return (
     <group ref={root}>
-      {/* Head: a rounded box with a speech-bubble tail at the bottom left */}
-      <RoundedBox args={[2.3, 1.55, 1.05]} radius={0.4} smoothness={6}>
-        <meshPhysicalMaterial color={ORANGE} roughness={0.38} clearcoat={0.6} clearcoatRoughness={0.3} />
+      {/* Squishy rounded head and a soft round tail (the speech bubble) */}
+      <RoundedBox args={[2.2, 1.66, 1.2]} radius={0.5} smoothness={12}>
+        {softToy}
       </RoundedBox>
-      {/* Tail: a flattened cone tucked into the head so it reads as the bubble's tail */}
-      <mesh position={[-0.6, -0.78, 0.12]} rotation={[0, 0, 0.62]} scale={[1, 1, 0.5]}>
-        <coneGeometry args={[0.3, 0.62, 32]} />
-        <meshPhysicalMaterial color={ORANGE} roughness={0.38} clearcoat={0.6} clearcoatRoughness={0.3} />
+      <mesh position={[-0.62, -0.8, 0.1]} rotation={[0, 0, 0.75]} scale={[1, 1, 0.7]}>
+        <capsuleGeometry args={[0.17, 0.26, 12, 24]} />
+        {softToy}
       </mesh>
 
-      {/* Screen face */}
-      <RoundedBox args={[1.72, 1.0, 0.08]} radius={0.04} smoothness={4} position={[0, 0.02, 0.51]}>
-        <meshStandardMaterial color={SCREEN} roughness={0.25} metalness={0.2} />
-      </RoundedBox>
+      {/* Screen face with rounded corners */}
+      <mesh geometry={screen} position={[0, 0.02, 0.54]}>
+        <meshStandardMaterial color={SCREEN} roughness={0.35} metalness={0.1} />
+      </mesh>
 
-      {/* Eyes and smile glow mint */}
-      <group ref={eyes} position={[0, 0.12, 0.58]}>
-        {[-0.36, 0.36].map((x) => (
-          <mesh key={x} position={[x, 0, 0]}>
-            <capsuleGeometry args={[0.11, 0.16, 8, 16]} />
-            <meshStandardMaterial color={MINT} emissive={MINT} emissiveIntensity={1.4} toneMapped={false} />
-          </mesh>
+      {/* Big glowing eyes, each with a little white sparkle */}
+      <group ref={eyes} position={[0, 0.1, 0.665]}>
+        {[-0.34, 0.34].map((x) => (
+          <group key={x} position={[x, 0, 0]}>
+            <mesh>
+              <capsuleGeometry args={[0.145, 0.2, 10, 20]} />
+              {glow(MINT)}
+            </mesh>
+            <mesh position={[-0.05, 0.1, 0.13]}>
+              <sphereGeometry args={[0.045, 16, 16]} />
+              {glow("#ffffff", 1.2)}
+            </mesh>
+          </group>
         ))}
       </group>
-      <mesh position={[0, -0.16, 0.58]} rotation={[0, 0, Math.PI]}>
-        <torusGeometry args={[0.2, 0.04, 12, 32, Math.PI]} />
-        <meshStandardMaterial color={MINT} emissive={MINT} emissiveIntensity={1.4} toneMapped={false} />
+
+      {/* Pink blush cheeks and a wide, soft smile */}
+      {[-0.56, 0.56].map((x) => (
+        <mesh key={x} position={[x, -0.15, 0.645]}>
+          <circleGeometry args={[0.11, 32]} />
+          <meshBasicMaterial color={BLUSH} transparent opacity={0.75} toneMapped={false} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.17, 0.66]} rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[0.17, 0.05, 16, 40, Math.PI]} />
+        {glow(MINT)}
       </mesh>
 
-      {/* Antenna and spark */}
+      {/* Antenna with a round tip and the twinkling spark */}
       <mesh position={[0, 0.98, 0]}>
-        <cylinderGeometry args={[0.045, 0.06, 0.42, 16]} />
-        <meshStandardMaterial color={ORANGE_DARK} roughness={0.4} />
+        <cylinderGeometry args={[0.05, 0.065, 0.36, 20]} />
+        {softToy}
       </mesh>
-      <mesh ref={spark} geometry={sparkGeometry} position={[0, 1.32, -0.03]}>
-        <meshStandardMaterial color={SPARK} emissive={SPARK} emissiveIntensity={1.2} toneMapped={false} />
+      <mesh ref={spark} geometry={sparkShape} position={[0, 1.3, -0.03]}>
+        {glow(SPARK, 1.2)}
       </mesh>
     </group>
   );
@@ -132,18 +192,19 @@ export default function Robot3D({ active, lowPower }: { active: boolean; lowPowe
     <Canvas
       // Pause drawing completely when the robot is off screen.
       frameloop={active ? "always" : "never"}
-      dpr={lowPower ? [1, 1.25] : [1, 1.75]}
-      camera={{ position: [0, 0.15, 5.6], fov: 34 }}
-      gl={{ antialias: !lowPower, alpha: true, powerPreference: "low-power" }}
+      dpr={lowPower ? [1, 1.5] : [1, 2]}
+      camera={{ position: [0, 0.15, 5.8], fov: 34 }}
+      gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       aria-hidden="true"
     >
-      <hemisphereLight args={["#ffffff", "#ffd9c7", 1.1]} />
-      <directionalLight position={[2.5, 3, 4]} intensity={2.4} />
-      <directionalLight position={[-3, 1.5, 3]} intensity={0.9} />
-      <directionalLight position={[-3, 1, -2]} intensity={1.1} color="#ffb08f" />
-      <pointLight position={[0, 0.2, 2]} intensity={0.6} color={MINT} distance={4} />
+      {/* Soft, even light: a friendly toy, not a shiny machine */}
+      <hemisphereLight args={["#ffffff", "#ffe2d4", 1.3]} />
+      <directionalLight position={[2.5, 3, 4]} intensity={1.8} />
+      <directionalLight position={[-3, 1.5, 3]} intensity={0.8} />
+      <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#ffb08f" />
+      <pointLight position={[0, 0.1, 1.8]} intensity={0.5} color={MINT} distance={3} />
       <Robot />
-      <ContactShadows position={[0, -1.35, 0]} opacity={0.35} scale={5} blur={2.6} far={2.5} resolution={lowPower ? 256 : 512} />
+      <ContactShadows position={[0, -1.4, 0]} opacity={0.3} scale={5} blur={3} far={2.6} resolution={lowPower ? 256 : 512} />
     </Canvas>
   );
 }

@@ -30,7 +30,7 @@ function canDo3D(): boolean {
   }
 }
 
-export function HeroRobot({ size = 260 }: { size?: number }) {
+export function HeroRobot({ size = 220 }: { size?: number }) {
   const use3D = useSyncExternalStore(subscribeToMotion, canDo3D, () => false);
   const lowPower = useSyncExternalStore(
     () => () => {},

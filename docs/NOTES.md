@@ -482,4 +482,12 @@ Git (from the main `answerready` folder):
     phones/touch get lower resolution and no antialiasing.
   - Tested in headless Edge with the software 3D renderer: canvas renders, follows the mouse left/right, no errors,
     no 3D with reduce motion. First version looked brownish and the tail like a spike → brighter lights and colour,
-    tail flattened and tucked in.
+    tail flattened and tucked in.- **Feedback: make the robot cuter; edges too sharp; text too big, too much scrolling.**
+  - Measured first: laptop page 3.0 screens (≈3.7 on my 1280×800 scaled screen), headline 60 px, body 18 px; phone
+    4.7 screens. My laptop has no touch screen, so it already got full 3D quality: the "sharp edges" were the
+    **shape** (boxy head, tight corners, hard shiny highlights), not a quality setting.
+  - **Cuter robot:** much rounder squishy head (corner radius 0.5), rounded screen, soft matte "toy" finish (sheen,
+    little clearcoat), bigger eyes with white sparkles, pink blush cheeks, softer wider smile, rounded tail, happy
+    head tilt, a little hop every 5–9 s, softer lighting, antialiasing always on.
+  - **Shorter page:** headline 46 px, section titles 30 px, body 16–17 px, ~30% less spacing, robot area 220 px.
+    Now 2.5 screens on a laptop, 4.1 on phones; robot + headline + URL box fit in the first view.

@@ -46,15 +46,15 @@ export default function Home() {
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[56rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
         />
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 pb-20 pt-8 text-center sm:pt-10">
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-5 px-5 pb-14 pt-4 text-center sm:pt-6">
           <HeroRobot />
           <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
             Be the answer · AI visibility checker
           </span>
-          <h1 className="text-4xl font-extrabold leading-[1.06] sm:text-6xl">
+          <h1 className="text-[2.05rem] font-extrabold leading-[1.08] sm:text-[2.6rem] lg:text-[2.9rem]">
             Is your website ready for <span className="text-accent">AI answers?</span>
           </h1>
-          <p className="max-w-xl text-lg text-muted">
+          <p className="max-w-xl text-base text-muted sm:text-[1.05rem]">
             People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
             See whether AI can find and quote you, and get the fixes written for you.
           </p>
@@ -74,22 +74,22 @@ export default function Home() {
 
       {/* ---------- How it works ---------- */}
       <section id="how-it-works" className="scroll-mt-20 border-t border-line/70 bg-panel/40">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <Reveal className="mx-auto mb-8 max-w-2xl text-center">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">How it works</p>
-            <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">From your link to ready-to-paste fixes</h2>
+            <h2 className="mt-2 text-2xl font-extrabold sm:text-[1.9rem]">From your link to ready-to-paste fixes</h2>
           </Reveal>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((step, index) => (
               <Reveal key={step.title} delay={index * 0.08}>
-                <div className="flex h-full flex-col gap-3 rounded-2xl border border-line bg-panel p-6 transition hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_40px_-20px_rgba(200,67,26,0.45)]">
+                <div className="flex h-full flex-col gap-2.5 rounded-2xl border border-line bg-panel p-5 transition hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_18px_40px_-20px_rgba(200,67,26,0.45)]">
                   <div className="flex items-center justify-between">
                     <span className="grid size-11 place-items-center rounded-xl bg-accent-soft text-accent">
                       {step.icon}
                     </span>
                     <span className="font-mono text-sm font-medium text-muted">0{index + 1}</span>
                   </div>
-                  <h3 className="text-lg font-bold leading-snug">{step.title}</h3>
+                  <h3 className="font-bold leading-snug">{step.title}</h3>
                   <p className="text-sm leading-relaxed text-muted">{step.text}</p>
                 </div>
               </Reveal>
@@ -100,10 +100,10 @@ export default function Home() {
 
       {/* ---------- What we check ---------- */}
       <section id="what-we-check" className="scroll-mt-20 border-t border-line/70">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <Reveal className="mx-auto mb-12 max-w-2xl text-center">
+        <div className="mx-auto max-w-6xl px-5 py-14">
+          <Reveal className="mx-auto mb-8 max-w-2xl text-center">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">What we check</p>
-            <h2 className="mt-2 text-3xl font-extrabold sm:text-4xl">Five areas. One AI readiness score.</h2>
+            <h2 className="mt-2 text-2xl font-extrabold sm:text-[1.9rem]">Five areas. One AI readiness score.</h2>
           </Reveal>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
             {AREAS.map((area, index) => (
@@ -121,7 +121,7 @@ export default function Home() {
               </Reveal>
             ))}
           </div>
-          <Reveal className="mx-auto mt-8 max-w-2xl text-center text-sm text-muted">
+          <Reveal className="mx-auto mt-6 max-w-2xl text-center text-sm text-muted">
             A readiness score, not a ranking: no tool can promise that AI will quote you.{" "}
             <a
               href="https://github.com/Chuda-Mani/answerready/blob/main/docs/SCORING.md"
@@ -137,9 +137,9 @@ export default function Home() {
 
       {/* ---------- Closing call to action ---------- */}
       <section className="border-t border-line/70">
-        <div className="mx-auto max-w-6xl px-5 py-20">
+        <div className="mx-auto max-w-6xl px-5 py-14">
           <Reveal>
-            <div className="relative overflow-hidden rounded-3xl bg-code-bg px-6 py-14 text-center text-code-fg ring-1 ring-white/10 sm:px-12">
+            <div className="relative overflow-hidden rounded-3xl bg-code-bg px-6 py-10 text-center text-code-fg ring-1 ring-white/10 sm:px-12">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-[#ff7a4a]/25 blur-3xl"
@@ -148,14 +148,14 @@ export default function Home() {
                 aria-hidden="true"
                 className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-[#7debd0]/15 blur-3xl"
               />
-              <LogoMark size={64} className="relative mx-auto mb-5" />
-              <h2 className="relative text-4xl font-extrabold text-white sm:text-5xl">Be the answer.</h2>
+              <LogoMark size={52} className="relative mx-auto mb-4" />
+              <h2 className="relative text-3xl font-extrabold text-white sm:text-4xl">Be the answer.</h2>
               <p className="relative mx-auto mt-3 max-w-lg text-[#b8c3d1]">
                 Find out in 15 seconds what AI tools see on your website, and what to fix first.
               </p>
               <a
                 href="#check"
-                className="relative mt-7 inline-flex items-center gap-2 rounded-xl bg-[#ff7a4a] px-6 py-3 font-semibold text-[#140a05] transition hover:bg-[#ff9468]"
+                className="relative mt-6 inline-flex items-center gap-2 rounded-xl bg-[#ff7a4a] px-6 py-3 font-semibold text-[#140a05] transition hover:bg-[#ff9468]"
               >
                 Check my site, free
               </a>
