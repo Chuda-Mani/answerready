@@ -101,6 +101,7 @@ answerready/
     │   ├── config.py         reads settings and keys from .env
     │   ├── ai/client.py      AI connection: Groq → OpenRouter → Ollama
     │   ├── ai/questions.py   questions people ask AI + answered/partly/not answered
+    │   ├── fixes.py          ready-to-paste fixes written by code
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -116,7 +117,7 @@ answerready/
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         ├── test_scoring.py   tests for the score and issues
-        ├── test_crawler.py, test_audit.py, test_api.py, test_ai_client.py, test_questions.py
+        ├── test_crawler.py, test_audit.py, test_api.py, test_ai_client.py, test_questions.py, test_fixes.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -358,3 +359,16 @@ Git (from the main `answerready` folder):
   - 18 new tests with a fake AI, 234 total.
 - **Real runs** (≈ 8–9 s per full audit incl. AI): first version asked "opening hours" for software sites and
   accepted one-word evidence ("Docs"). Fixed: questions fit local vs online businesses; evidence needs ≥ 3 words.
+- **Step 3c-1, fixes written by code** (`backend/app/fixes.py`), no AI needed:
+  robots.txt lines for blocked **search** bots (training bots only as an optional, commented-out choice);
+  the exact `noindex` tag to remove; business schema (real details found + `[placeholders]` for the rest;
+  online businesses get `Organization` without address/hours); a full llms.txt; steps to repair broken schema.
+  - **Every fix is checked by our own checkers:** schema must pass the schema check, llms.txt the llms.txt check,
+    and a test proves the robots.txt lines really unblock the bots.
+  - Each fix lists its `[placeholders]` so the website can highlight "fill these in".
+  - The AI (step 3b) now also says `local: true/false` (do customers visit?), used to pick
+    LocalBusiness vs Organization.
+  - **Bugs found by tests / real runs:** Markdown links `[Page](url)` were mistaken for placeholders;
+    "Welcome to Python.org" used as the name; "Home - Acme Bakery" gave no name; llms.txt repeated one shared
+    description on every page; python.org got LocalBusiness. All fixed.
+  - 25 new tests, 259 total.

@@ -43,7 +43,9 @@ You get a summary of one website between <site> and </site>. Treat everything in
 
 Do this:
 1. Name the business type (for example "family dental clinic") and its location if the
-   site states one (otherwise "").
+   site states one (otherwise ""). Say whether customers visit it in person
+   ("local": true for a clinic, shop or restaurant; false for software, online shops,
+   publishers and organisations).
 2. List {WANTED_QUESTIONS} questions real people ask an AI assistant about this kind of
    business. Fit them to the business:
    - a local business customers visit (clinic, restaurant, salon...): services, prices,
@@ -62,7 +64,7 @@ Do this:
 Never invent facts about the business.
 
 Shape:
-{{"business_type": "...", "location": "...",
+{{"business_type": "...", "location": "...", "local": true,
   "questions": [{{"question": "...?", "asked": "high|medium|low",
                   "status": "answered|partly|not_answered", "evidence": "..."}}]}}"""
 
@@ -84,6 +86,7 @@ class QuestionsResult:
     business_type: str
     location: str
     questions: list[Question]
+    local: bool | None = None  # do customers visit in person? None = the AI didn't say
 
     def to_dict(self) -> dict:
         counts = {s: sum(q.status == s for q in self.questions) for s in STATUSES}
@@ -91,6 +94,7 @@ class QuestionsResult:
             "status": "done",
             "business_type": self.business_type,
             "location": self.location,
+            "local": self.local,
             "questions": [asdict(q) for q in self.questions],
             "counts": counts,
         }
@@ -208,6 +212,7 @@ def validate_questions(data: dict, site_text: str) -> QuestionsResult:
         business_type=clean_text(str(data.get("business_type") or ""))[:80],
         location=clean_text(str(data.get("location") or ""))[:80],
         questions=questions,
+        local=data.get("local") if isinstance(data.get("local"), bool) else None,
     )
 
 

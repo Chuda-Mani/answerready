@@ -27,6 +27,7 @@ from app.checks.robots import RobotsReport, check_robots, is_allowed
 from app.checks.schema import check_structured_data
 from app.crawler import OUR_BOT, SiteNotReadable, crawl_site
 from app.fetcher import Resolver, make_client, normalize_url, resolve_host
+from app.fixes import build_code_fixes
 from app.scoring import HOW_WE_SCORE, SCORING_VERSION, best_business, compute_score
 
 STEPS = [
@@ -113,6 +114,16 @@ async def run_audit(
                 "are complete; try again later for the questions.",
             }
 
+    fixes = build_code_fixes(
+        [issue.id for issue in report.issues],
+        pages,
+        robots,
+        business,
+        broken_blocks=sum(s.broken_json_ld_blocks for s in schemas),
+        summary_sentence=report.answer_first.answer_sentence,
+        local_hint=questions.get("local"),
+    )
+
     return {
         "status": "done",
         "url": start_url,
@@ -146,6 +157,7 @@ async def run_audit(
         "titles": [asdict(t) for t in report.titles.pages],
         "question_headings": report.question_headings,
         "questions": questions,
+        "fixes": [asdict(fix) for fix in fixes],
         "how_we_score": HOW_WE_SCORE,
     }
 

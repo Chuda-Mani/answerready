@@ -141,6 +141,14 @@ def test_messy_answers_are_cleaned_up():
     ]
 
 
+@pytest.mark.parametrize(
+    ("value", "expected"), [(True, True), (False, False), ("yes", None), (None, None)]
+)
+def test_local_flag(value, expected):
+    answer = {**GOOD_ANSWER, "local": value}
+    assert validate_questions(answer, SITE_TEXT).local is expected
+
+
 def test_at_most_ten_questions():
     answer = {"questions": [q(f"Question number {n}?") for n in range(25)]}
     assert len(validate_questions(answer, SITE_TEXT).questions) == 10
