@@ -5,11 +5,13 @@ Run locally (from the backend/ folder):
 Then open http://127.0.0.1:8000/docs to try the API in the browser.
 """
 
+from functools import partial
 from typing import Annotated
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app.ai.client import AIClient
 from app.audit import run_audit
 from app.fetcher import BlockedURLError, normalize_url
 from app.jobs import AuditRunner, JobStore, run_job
@@ -28,8 +30,9 @@ def get_job_store() -> JobStore:
 
 
 def get_audit_runner() -> AuditRunner:
-    """The function that runs an audit. Tests swap in a fake one."""
-    return run_audit
+    """The function that runs an audit, with AI if a key is set up. Tests swap in a fake."""
+    ai = AIClient.from_env()
+    return partial(run_audit, ai=ai if ai.configured else None)
 
 
 # "Ask FastAPI for this": lets tests swap in a fake store or runner.

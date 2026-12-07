@@ -5,6 +5,7 @@ Order (each step is reported through `on_progress` for the scanning screen):
     2. pages     homepage + up to 15 internal pages
     3. schema    structured data on every page
     4. score     score, areas and issues
+    5. questions questions people ask AI about the business (only if AI is set up)
 
 The result's "status" is:
     "done"     full report
@@ -19,6 +20,8 @@ from dataclasses import asdict
 
 import httpx
 
+from app.ai.client import AIClient, AIError
+from app.ai.questions import QuestionsError, generate_questions
 from app.checks.llms_txt import LlmsTxtReport, check_llms_txt, llms_txt_url_for
 from app.checks.robots import RobotsReport, check_robots, is_allowed
 from app.checks.schema import check_structured_data
@@ -31,6 +34,7 @@ STEPS = [
     ("pages", "Reading pages"),
     ("schema", "Reading structured data"),
     ("score", "Calculating score"),
+    ("questions", "Finding questions people ask AI"),
 ]
 
 JS_WARNING = (
@@ -49,8 +53,13 @@ async def run_audit(
     client: httpx.AsyncClient | None = None,
     resolver: Resolver = resolve_host,
     on_progress: ProgressCallback | None = None,
+    ai: AIClient | None = None,
 ) -> dict:
-    """Audit one website. Raises BlockedURLError only for addresses we refuse to check."""
+    """Audit one website. Raises BlockedURLError only for addresses we refuse to check.
+
+    With `ai`, the report also lists the questions people ask AI about the business.
+    Without it (or if the AI fails), everything else still works.
+    """
     start_url = normalize_url(url)
     progress = on_progress or (lambda step: None)
     own_client = client is None
@@ -91,6 +100,19 @@ async def run_audit(
     report = compute_score(pages, schemas, robots, llms)
     business = best_business(schemas)
 
+    if ai is None or not ai.configured:
+        questions = {"status": "skipped", "message": "AI is not set up."}
+    else:
+        progress("questions")
+        try:
+            questions = (await generate_questions(ai, pages, schemas, business)).to_dict()
+        except (AIError, QuestionsError):
+            questions = {
+                "status": "unavailable",
+                "message": "We couldn't list the questions this time. Your score and issues "
+                "are complete; try again later for the questions.",
+            }
+
     return {
         "status": "done",
         "url": start_url,
@@ -123,6 +145,7 @@ async def run_audit(
         },
         "titles": [asdict(t) for t in report.titles.pages],
         "question_headings": report.question_headings,
+        "questions": questions,
         "how_we_score": HOW_WE_SCORE,
     }
 
