@@ -9,7 +9,7 @@ from app.ai.client import AIClient, AIError, Provider, parse_json_object, provid
 from app.config import Settings, get_settings
 
 FAKE_KEY = "gsk_TEST_SECRET_123"
-GROQ = Provider("groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", FAKE_KEY)
+GROQ = Provider("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", FAKE_KEY)
 BACKUP = Provider("openrouter", "https://openrouter.ai/api/v1", "openrouter/free", "or-key")
 
 
@@ -70,7 +70,7 @@ async def test_asks_groq_for_json():
     assert str(request.url) == "https://api.groq.com/openai/v1/chat/completions"
     assert request.headers["authorization"] == f"Bearer {FAKE_KEY}"
     body = json.loads(request.content)
-    assert body["model"] == "llama-3.3-70b-versatile"
+    assert body["model"] == "openai/gpt-oss-120b"
     assert body["response_format"] == {"type": "json_object"}
     assert "JSON" in body["messages"][0]["content"]  # JSON mode needs the word in the prompt
     assert body["messages"][1] == {"role": "user", "content": "List questions."}
@@ -150,7 +150,7 @@ def test_settings_ignore_placeholders_and_never_show_keys(monkeypatch):
     settings = get_settings()
 
     assert settings.groq_api_key == FAKE_KEY
-    assert settings.groq_model == "llama-3.3-70b-versatile"
+    assert settings.groq_model == "openai/gpt-oss-120b"
     assert settings.openrouter_api_key == ""
     assert FAKE_KEY not in repr(settings)
     assert FAKE_KEY not in repr(Provider("groq", "u", "m", FAKE_KEY))

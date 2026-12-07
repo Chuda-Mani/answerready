@@ -329,10 +329,15 @@ Git (from the main `answerready` folder):
 - **Step 2 is complete.** The backend can check any public website and return a full report.
 - **Step 3a, AI connection** (`backend/app/ai/client.py`, `backend/app/config.py`).
   - Groq, OpenRouter and Ollama all use the same "OpenAI-style" chat API, so one client tries them in order:
-    Groq (`llama-3.3-70b-versatile`) → OpenRouter (`openrouter/free`) → Ollama (laptop). Model names from
+    Groq (`openai/gpt-oss-120b`) → OpenRouter (`openrouter/free`) → Ollama (laptop). Model names from
     each provider's docs; changeable in `.env`.
   - Asks for **JSON** (`response_format: json_object`); pulls the JSON out even if the model adds text or
     `<think>` notes. On 429 "too many requests" waits (max 10 s) and retries once, then moves on.
   - Keys only in `.env` (read with python-dotenv); placeholders count as "not set"; keys never appear in
     error messages or `repr`. Tests use a fake AI, so CI needs no secrets. 18 new tests, 216 total.
-  - **Groq key:** created with my personal Gmail, 90-day expiry; a separate key for the live server in step 6.
+  - **Groq key:** created with my personal Gmail, 90-day expiry; a separate key for the live server in step 6.- **First real Groq call.** Key accepted, but `llama-3.3-70b-versatile` answered **404 model_not_found**:
+  Groq has retired it (the docs pages I found were older than Groq's live model list). Asked Groq's
+  `/models` endpoint for the current list and switched to **`openai/gpt-oss-120b`** (OpenAI's open-weight
+  model, Apache 2.0): answered in about 1 s with valid JSON. `openai/gpt-oss-20b` also works.
+  Lesson: check the live list, not search results; keep the model name in `.env` so it's a one-line change.
+- `.env` belongs in the main `answerready` folder (I had created it in `docs/`; moved it).

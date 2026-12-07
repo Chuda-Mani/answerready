@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).resolve().parents[2]  # answerready/
 load_dotenv(PROJECT_ROOT / ".env", override=False)  # real environment variables win
 
-DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"  # open-weight (Apache 2.0); Llama 3.3 was retired
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"  # OpenRouter picks an available free model
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 

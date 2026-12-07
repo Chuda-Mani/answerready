@@ -3,7 +3,7 @@
 Groq, OpenRouter and Ollama all speak the same "OpenAI-style" chat API, so one small
 client talks to all three. It tries them in order:
 
-    1. Groq        main: fast, free tier (needs GROQ_API_KEY)
+    1. Groq        main: fast, free tier, open-weight models (needs GROQ_API_KEY)
     2. OpenRouter  backup: free models (needs OPENROUTER_API_KEY)
     3. Ollama      on my laptop, for testing offline (needs OLLAMA_MODEL)
 

@@ -25,7 +25,7 @@ Not in v1: sign-in, payments, WordPress/GitHub apply, calling ChatGPT/Perplexity
 | Frontend | Next.js + Tailwind, hosted on Vercel |
 | Backend | Python FastAPI, hosted on Render or Railway |
 | Crawler | httpx + BeautifulSoup (Playwright later for JS-heavy sites); `extruct` for JSON-LD/microdata |
-| AI model | Groq free API (open-source Llama/Qwen) as primary, OpenRouter free models as fallback, Ollama locally for dev |
+| AI model | Groq free API with open-weight models (default `openai/gpt-oss-120b`; check https://console.groq.com/docs/models, models get retired) as primary, OpenRouter free models as fallback, Ollama locally for dev |
 | Database | Supabase Postgres (free): audits, leads (emails) |
 | Tests | pytest (backend), Vitest/Playwright (frontend) |
 
