@@ -90,7 +90,7 @@ answerready/
 │   └── backend-ci.yml        GitHub's automatic checks
 ├── frontend/                   the website (Next.js 16 + Tailwind 4)
 │   ├── src/app/              pages, layout, globals.css (colours), icon.svg
-│   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal, home/UrlForm, report/ (the report)
+│   ├── src/components/       Logo, ThemeToggle, header, footer, Reveal, home/UrlForm, report/, robot/ (3D robot)
 │   └── src/lib/api.ts        talks to the backend (startAudit, getAudit)
 └── backend/
     ├── pyproject.toml        list of Python packages + test/lint settings
@@ -473,4 +473,13 @@ Git (from the main `answerready` folder):
   brand look. Buttons: Download image, Share (phone share menu with the image), Copy link, Share on LinkedIn.
   Honest wording: "AI readiness score 56/100", not "56% AI-ready". Link sharing only useful once online (step 6).
   Fixed during testing: very long names shrank unreadably → now wrap onto two lines at a dot/dash; "Fix the top 1"
-  → "Fix the top issue". Tested with a pretend report (intercepted API call) and the real downloaded PNG.
+  → "Fix the top issue". Tested with a pretend report (intercepted API call) and the real downloaded PNG.- **Step 4e-1, the 3D robot** (`frontend/src/components/robot/`). Three.js via **React Three Fiber 9** + **drei 10**
+  (checked: they support React 19.3). Built only from simple shapes in code (rounded box head + flattened cone tail,
+  dark screen, glowing mint eyes/smile, antenna, extruded 4-point spark): matches the logo, no model file.
+  Floats, blinks every 2.5–5.5 s, turns to follow the mouse anywhere on the page, spark twinkles; soft contact shadow.
+  - `HeroRobot.tsx`: flat robot first (instant), 3D loaded afterwards with `next/dynamic` (`ssr: false`) and
+    faded in; **reduce motion or no WebGL → flat robot only**; pauses (`frameloop="never"`) when scrolled away;
+    phones/touch get lower resolution and no antialiasing.
+  - Tested in headless Edge with the software 3D renderer: canvas renders, follows the mouse left/right, no errors,
+    no 3D with reduce motion. First version looked brownish and the tail like a spike → brighter lights and colour,
+    tail flattened and tucked in.

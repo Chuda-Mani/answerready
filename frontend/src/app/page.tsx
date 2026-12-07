@@ -1,6 +1,7 @@
 import { UrlForm } from "@/components/home/UrlForm";
 import { LogoMark } from "@/components/Logo";
 import { Reveal } from "@/components/Reveal";
+import { HeroRobot } from "@/components/robot/HeroRobot";
 
 const ENGINES = ["ChatGPT", "Perplexity", "Claude", "Gemini", "Google AI Overviews", "Copilot"];
 
@@ -45,8 +46,8 @@ export default function Home() {
           aria-hidden="true"
           className="pointer-events-none absolute left-1/2 top-[-14rem] h-[34rem] w-[56rem] -translate-x-1/2 rounded-full bg-accent/15 blur-3xl"
         />
-        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 pb-20 pt-16 text-center sm:pt-20">
-          <LogoMark size={128} className="animate-float drop-shadow-[0_16px_28px_rgba(200,67,26,0.35)]" />
+        <div className="relative mx-auto flex max-w-3xl flex-col items-center gap-6 px-5 pb-20 pt-8 text-center sm:pt-10">
+          <HeroRobot />
           <span className="rounded-full bg-accent-soft px-3 py-1 font-mono text-xs font-medium uppercase tracking-wider text-accent">
             Be the answer · AI visibility checker
           </span>
