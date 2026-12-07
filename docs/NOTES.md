@@ -97,6 +97,7 @@ answerready/
     │   ├── scoring.py        score out of 100 + issues list
     │   ├── crawler.py        reads homepage + up to 15 pages (respects robots.txt)
     │   ├── audit.py          runs every check, returns one report
+    │   ├── jobs.py           running/finished checks (in memory until step 5)
     │   └── checks/           rule checks (plain code, no AI)
     │       ├── robots.py     AI crawler check (robots.txt)
     │       ├── schema.py     structured data check (FAQ + business schema)
@@ -112,7 +113,7 @@ answerready/
         ├── test_schema.py    tests for the structured data check
         ├── test_llms_txt.py, test_answer_first.py, test_titles.py
         ├── test_scoring.py   tests for the score and issues
-        ├── test_crawler.py, test_audit.py
+        ├── test_crawler.py, test_audit.py, test_api.py
         └── fixtures/         saved sample pages (made-up businesses) for tests
 ```
 
@@ -128,6 +129,7 @@ Run these from the `backend` folder in the VS Code terminal:
 | Turn on the virtual environment | `.venv\Scripts\activate` |
 | Install / update packages | `pip install -e ".[dev]"` |
 | Start the server | `uvicorn app.main:app --reload` → open http://127.0.0.1:8000/docs |
+| Check a site in the browser | on /docs: **POST /api/audits** → Try it out → `{"url": "example.com"}` → Execute; copy the id into **GET /api/audits/{job_id}** |
 | Stop the server | Ctrl+C |
 | Run tests | `pytest` (add `-v` to see each test's name) |
 | Check code style | `ruff check .` and `ruff format --check .` |
@@ -181,8 +183,8 @@ Git (from the main `answerready` folder):
 | 2d | Structured data check (FAQ, business schema) | ✅ done |
 | 2e | llms.txt, answer-first, title checks | ✅ done |
 | 2f | Score calculator + issues list | ✅ done |
-| 2g | `POST /api/audits` endpoint | 🔨 next |
-| 3 | AI: questions + fixes (Groq), validators | ⏭️ |
+| 2g | `POST /api/audits` endpoint | ✅ done |
+| 3 | AI: questions + fixes (Groq), validators | 🔨 next |
 | 4 | Frontend pages (Next.js) | ⏭️ |
 | 5 | Email unlock, Supabase, 3 checks/day | ⏭️ |
 | 6 | Deploy (Vercel + Render), close the DNS-rebinding gap, demo video | ⏭️ |
@@ -314,3 +316,12 @@ Git (from the main `answerready` folder):
   - 26 new tests, 188 total.
 - **Real audits:** wordpress.org 53 (15 pages, 6.8 s), python.org 45 (16 pages, 8.5 s); mayoclinic.org and
   nytimes.com blocked us (403) → reported honestly, no made-up score.
+- **Step 2g-2, the API.** `POST /api/audits {url}` answers at once (202) with a job id and runs the check in
+  the background; `GET /api/audits/{id}` returns each step's state (waiting / running / done / skipped) and
+  the report when finished. Bad addresses get a 400 with a clear message. Jobs are kept **in memory** (max 500,
+  lost on restart) until Supabase in step 5. `Annotated[..., Depends(...)]` lets tests swap in fakes.
+  10 new tests (198 total), including a real audit end to end on a fake site.
+- **Polling** = the website asks "how far along?" every second; that drives the scanning screen.
+- **Real run through the server:** wordpress.org → 56/100, 16 pages. Earlier 53 with 15 pages: the rules are
+  fixed, but **a page that fails to load can shift the score a few points.** Show "pages read" next to it.
+- **Step 2 is complete.** The backend can check any public website and return a full report.

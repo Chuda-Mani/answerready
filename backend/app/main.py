@@ -2,9 +2,17 @@
 
 Run locally (from the backend/ folder):
     uvicorn app.main:app --reload
+Then open http://127.0.0.1:8000/docs to try the API in the browser.
 """
 
-from fastapi import FastAPI
+from typing import Annotated
+
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+from app.audit import run_audit
+from app.fetcher import BlockedURLError, normalize_url
+from app.jobs import AuditRunner, JobStore, run_job
 
 app = FastAPI(
     title="AnswerReady API",
@@ -12,8 +20,56 @@ app = FastAPI(
     description="Checks how ready a website is for AI answer engines.",
 )
 
+job_store = JobStore()
+
+
+def get_job_store() -> JobStore:
+    return job_store
+
+
+def get_audit_runner() -> AuditRunner:
+    """The function that runs an audit. Tests swap in a fake one."""
+    return run_audit
+
+
+# "Ask FastAPI for this": lets tests swap in a fake store or runner.
+Store = Annotated[JobStore, Depends(get_job_store)]
+Runner = Annotated[AuditRunner, Depends(get_audit_runner)]
+
+
+class AuditRequest(BaseModel):
+    url: str = Field(
+        min_length=1, max_length=2000, description="Website address", examples=["example.com"]
+    )
+
 
 @app.get("/health")
 def health() -> dict[str, str]:
     """Tell the hosting platform (and us) that the server is up."""
     return {"status": "ok"}
+
+
+@app.post("/api/audits", status_code=202)
+async def start_audit(
+    request: AuditRequest,
+    background_tasks: BackgroundTasks,
+    store: Store,
+    runner: Runner,
+) -> dict:
+    """Start checking a website. Answers at once with a job id; poll GET /api/audits/{id}."""
+    try:
+        url = normalize_url(request.url)
+    except BlockedURLError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    job = store.create(url)
+    background_tasks.add_task(run_job, job, runner)
+    return job.to_dict()
+
+
+@app.get("/api/audits/{job_id}")
+def get_audit(job_id: str, store: Store) -> dict:
+    """Progress of a check, and the full report once it's finished."""
+    job = store.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="No check found with that id.")
+    return job.to_dict()
