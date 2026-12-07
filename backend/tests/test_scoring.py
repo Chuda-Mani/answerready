@@ -51,7 +51,11 @@ def perfect_inputs():
 
 
 def worst_inputs():
-    page = parse_html("<html><head><title>Home</title></head><body>Coming soon.</body></html>", URL)
+    page = parse_html(
+        '<html><head><title>Home</title><meta name="robots" content="noindex"></head>'
+        "<body>Coming soon.</body></html>",
+        URL,
+    )
     return (
         [page],
         [StructuredDataReport(broken_json_ld_blocks=1)],
@@ -89,14 +93,15 @@ def test_worst_site_scores_0_and_lists_critical_issues_first():
     assert report.score == 0
     assert [(i.id, i.severity, i.points) for i in report.issues] == [
         ("faq", "critical", 17),
-        ("robots", "critical", 15),  # search bots blocked
+        ("robots", "critical", 13),  # search bots blocked
+        ("noindex", "critical", 5),  # homepage asks not to be listed
         ("answer", "high", 20),
         ("business", "high", 15),
         ("schema_broken", "high", 5),
         ("questions", "medium", 10),
         ("titles", "medium", 10),
-        ("robots_training", "medium", 5),  # training bots blocked: only medium
         ("llms", "medium", 3),
+        ("robots_training", "medium", 2),  # training bots blocked: only medium
     ]
     assert report.grade == "AI tools struggle to quote you"
 
@@ -146,23 +151,41 @@ def with_changes(**changes):
 
 def test_two_blocked_search_bots_are_critical():
     report = with_changes(robots=robots(blocked={"OAI-SearchBot", "PerplexityBot"}))
-    assert report.score == 94
+    assert report.score == 96
     robots_issue = issue(report, "robots")
-    assert (robots_issue.severity, robots_issue.points) == ("critical", 6)
+    assert (robots_issue.severity, robots_issue.points) == ("critical", 4)
     assert "OAI-SearchBot and PerplexityBot" in robots_issue.detail
     assert "ChatGPT search and Perplexity search" in robots_issue.detail
 
 
+def test_blocking_googlebot_costs_the_most():
+    report = with_changes(robots=robots(blocked={"Googlebot"}))
+    assert issue(report, "robots").points == 5
+
+
 def test_blocking_only_training_bots_is_a_small_medium_issue():
     report = with_changes(robots=robots(blocked={"GPTBot", "ClaudeBot", "Google-Extended"}))
-    assert report.score == 95
+    assert report.score == 98
     assert [(i.id, i.severity) for i in report.issues] == [("robots_training", "medium")]
     assert "does not remove you from AI search" in report.issues[0].detail
 
 
 def test_some_training_bots_blocked():
     report = with_changes(robots=robots(blocked={"GPTBot"}))
-    assert issue(report, "robots_training").points == 2
+    assert issue(report, "robots_training").points == 1
+
+
+@pytest.mark.parametrize("meta", ["noindex", "NOINDEX, follow", "none", "noindex,nofollow"])
+def test_noindex_homepage_is_critical(meta):
+    html = PERFECT_HTML.replace("</title>", f'</title><meta name="robots" content="{meta}">')
+    report = with_changes(pages=[parse_html(html, URL)])
+    assert report.score == 95
+    assert [(i.id, i.severity, i.points) for i in report.issues] == [("noindex", "critical", 5)]
+
+
+def test_index_follow_is_fine():
+    html = PERFECT_HTML.replace("</title>", '</title><meta name="robots" content="index, follow">')
+    assert with_changes(pages=[parse_html(html, URL)]).score == 100
 
 
 def test_user_bots_are_shown_but_not_scored():
@@ -174,7 +197,7 @@ def test_unreachable_robots_txt_is_one_issue():
     report = with_changes(robots=robots(blocked=CRAWLERS, status="unreachable"))
     robots_issues = [i for i in report.issues if i.id.startswith("robots")]
     assert [(i.title, i.points) for i in robots_issues] == [
-        ("Your robots.txt could not be loaded", 20)
+        ("Your robots.txt could not be loaded", 15)
     ]
 
 
@@ -214,6 +237,28 @@ def test_incomplete_business_details():
     )
 
 
+def test_online_business_is_not_asked_for_address_or_hours():
+    online = BusinessInfo("OnlineStore", name="Acme Shop", telephone="123", url=URL)
+    report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=online)])
+    assert report.score == 100
+
+
+def test_online_business_missing_phone():
+    online = BusinessInfo("Organization", name="Acme Software", url=URL)
+    report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=online)])
+    business_issue = issue(report, "business")
+    assert business_issue.points == 3
+    assert business_issue.detail == "Your business schema doesn't include your phone number."
+
+
+def test_no_schema_at_all_earns_no_schema_points():
+    report = with_changes(schemas=[StructuredDataReport()])
+    assert (issue(report, "schema_none").severity, issue(report, "schema_none").points) == (
+        "medium",
+        5,
+    )
+
+
 def test_business_found_on_another_page_counts():
     pages, _, robots_report, llms_report = perfect_inputs()
     schemas = [StructuredDataReport(faq=THREE_FAQS), StructuredDataReport(business=FULL_BUSINESS)]
@@ -234,5 +279,5 @@ def test_grades():
 
 def test_report_carries_scoring_version_and_how_we_score_text():
     report = score(perfect_inputs())
-    assert report.version == SCORING_VERSION == "1"
+    assert report.version == SCORING_VERSION == "2"
     assert "not a ranking" in HOW_WE_SCORE[0]

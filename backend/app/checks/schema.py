@@ -47,6 +47,9 @@ BUSINESS_TYPES = {
 
 # The details AI tools need to describe a business correctly.
 BUSINESS_FIELDS = ("name", "address", "telephone", "opening_hours", "url")
+# Types that usually have no shop to visit, so no address or opening hours are expected.
+NON_LOCAL_TYPES = {"Organization", "Corporation", "NGO", "OnlineBusiness", "OnlineStore"}
+ONLINE_FIELDS = ("name", "telephone", "url")
 
 
 @dataclass
@@ -65,8 +68,22 @@ class BusinessInfo:
     url: str = ""
 
     @property
+    def is_local(self) -> bool:
+        """A place customers visit (Dentist, Restaurant...), not an online-only business."""
+        return self.type not in NON_LOCAL_TYPES
+
+    @property
+    def relevant_fields(self) -> tuple[str, ...]:
+        return BUSINESS_FIELDS if self.is_local else ONLINE_FIELDS
+
+    @property
     def missing_fields(self) -> list[str]:
-        return [f for f in BUSINESS_FIELDS if not getattr(self, f)]
+        return [f for f in self.relevant_fields if not getattr(self, f)]
+
+    @property
+    def completeness(self) -> float:
+        """Share of the relevant details that are filled in: 0.0 to 1.0."""
+        return 1 - len(self.missing_fields) / len(self.relevant_fields)
 
 
 @dataclass
@@ -104,7 +121,7 @@ def check_structured_data(html: str, url: str) -> StructuredDataReport:
     businesses = [_business_info(i) for i in all_items if BUSINESS_TYPES & set(_types(i))]
     if businesses:
         # If there are several, keep the one with the most details filled in.
-        report.business = min(businesses, key=lambda b: len(b.missing_fields))
+        report.business = max(businesses, key=lambda b: b.completeness)
     return report
 
 

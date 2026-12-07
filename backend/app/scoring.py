@@ -5,11 +5,13 @@ understand and quote it. It is NOT a prediction of rankings or of appearing in a
 tool: no AI company publishes how it picks sources. Plain rules, no AI: the same site
 always gets the same score.
 
-Five areas (weights from CLAUDE.md), scoring rules version 1:
-    Crawler access     20   search bots 3 each (15) + training bots allowed (5)
-    Structured data    25   FAQ schema 17, llms.txt 3, no broken schema blocks 5
+Five areas (weights from CLAUDE.md), scoring rules version 2 (full list: docs/SCORING.md):
+    Crawler access     20   search bots 13 (Googlebot 5, others 2), homepage not noindex 5,
+                            training bots 2
+    Structured data    25   FAQ schema 17, llms.txt 3, valid schema with no broken blocks 5
     Answer-first       20   by words before the first direct answer on the homepage
-    Business details   15   5 for business schema + 2 per detail (name, address, phone, hours, url)
+    Business details   15   5 for business schema + 10 for details (local: name, address,
+                            phone, hours, url 2 each; online: name 4, phone 3, url 3)
     Question coverage  20   2 per question answered as a heading (max 10) + good titles (max 10)
 
 Promise: every lost point belongs to exactly one issue, so the issues' "+points"
@@ -20,6 +22,7 @@ If these rules change, bump SCORING_VERSION so old and new scores are never mixe
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -30,19 +33,33 @@ from app.checks.schema import BusinessInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
 
-SCORING_VERSION = "1"
+SCORING_VERSION = "2"
 
 # Shown on the report under "How we score", in plain words.
 HOW_WE_SCORE = [
     "This is an AI readiness score: how easy your site makes it for AI tools to read, "
     "understand and quote you. It is not a ranking and no tool can promise AI will cite you.",
-    "Crawler access (20): AI search bots allowed in robots.txt (15), training bots (5).",
-    "Structured data (25): FAQ schema (17), llms.txt (3), no broken schema (5).",
+    "Crawler access (20): search bots allowed in robots.txt (13, Google counts most), "
+    "homepage allowed in search results (5), AI training bots (2).",
+    "Structured data (25): FAQ schema (17), llms.txt (3), readable schema with no errors (5).",
     "Answer-first content (20): how soon your homepage says what you do.",
-    "Business details (15): name, address, phone, hours and website in business schema.",
+    "Business details (15): business schema with your name, phone and website, plus address "
+    "and hours if customers visit you.",
     "Question coverage (20): questions answered on your pages, and clear page titles.",
     "The score is calculated by fixed rules, not by AI, so the same site gets the same score.",
 ]
+
+# Search bots: Google is by far the largest, so blocking it costs the most.
+SEARCH_BOT_POINTS = {
+    "Googlebot": 5,
+    "Bingbot": 2,
+    "OAI-SearchBot": 2,
+    "PerplexityBot": 2,
+    "Claude-SearchBot": 2,
+}
+# Business details: local businesses need address and hours; online-only ones don't.
+LOCAL_FIELD_POINTS = {"name": 2, "address": 2, "telephone": 2, "opening_hours": 2, "url": 2}
+ONLINE_FIELD_POINTS = {"name": 4, "telephone": 3, "url": 3}
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2}
 FIELD_NAMES = {
@@ -116,15 +133,19 @@ def compute_score(
     # ----- 1. Crawler access (20) -----
     search_bots = robots.in_group("search")
     training_bots = robots.in_group("training")
-    search_pts = 3 * sum(c.allowed for c in search_bots)
+    search_pts = sum(SEARCH_BOT_POINTS.get(c.bot, 0) for c in search_bots if c.allowed)
     training_allowed = sum(c.allowed for c in training_bots)
-    training_pts = 5 if training_allowed == len(training_bots) else 3 if training_allowed else 0
-    crawler_pts = search_pts + training_pts
+    training_pts = 2 if training_allowed == len(training_bots) else 1 if training_allowed else 0
     if robots.status == "unreachable":  # one cause, one issue
-        lose(20 - crawler_pts, _robots_unreachable_issue)
+        lose(15 - search_pts - training_pts, _robots_unreachable_issue)
     else:
-        lose(15 - search_pts, lambda: _search_bots_issue(search_bots))
-        lose(5 - training_pts, lambda: _training_bots_issue(training_bots))
+        lose(13 - search_pts, lambda: _search_bots_issue(search_bots))
+        lose(2 - training_pts, lambda: _training_bots_issue(training_bots))
+
+    noindex = bool(pages) and is_noindex(pages[0].meta_robots)
+    index_pts = 0 if noindex else 5
+    lose(5 - index_pts, _noindex_issue)
+    crawler_pts = search_pts + training_pts + index_pts
 
     # ----- 2. Structured data (25) -----
     faq = [item for s in schemas for item in s.faq]
@@ -137,18 +158,9 @@ def compute_score(
     lose(3 - llms_pts, lambda: _llms_issue(llms))
 
     broken = sum(s.broken_json_ld_blocks for s in schemas)
-    clean_pts = 5 if broken == 0 else 0
-    lose(
-        5 - clean_pts,
-        lambda: Issue(
-            "schema_broken",
-            "high",
-            "Some structured data is broken",
-            f"{broken} block(s) of structured data have typing mistakes, so AI tools "
-            "can't read them at all.",
-            0,
-        ),
-    )
+    has_schema = any(s.types or s.faq or s.business for s in schemas)
+    clean_pts = 5 if (has_schema and broken == 0) else 0
+    lose(5 - clean_pts, lambda: _schema_quality_issue(broken))
     structured_pts = faq_pts + llms_pts + clean_pts
 
     # ----- 3. Answer-first (20) -----
@@ -160,7 +172,8 @@ def compute_score(
     business = _best_business(schemas)
     business_pts = 0
     if business:
-        business_pts = 5 + 2 * (len(FIELD_NAMES) - len(business.missing_fields))
+        table = LOCAL_FIELD_POINTS if business.is_local else ONLINE_FIELD_POINTS
+        business_pts = 5 + sum(pts for f, pts in table.items() if getattr(business, f))
     lose(15 - business_pts, lambda: _business_issue(business))
 
     # ----- 5. Question coverage (20) -----
@@ -216,9 +229,15 @@ def _answer_points(words_before: int | None) -> int:
     return 0
 
 
+def is_noindex(meta_robots: str) -> bool:
+    """'noindex' (or 'none', which means noindex + nofollow) in a robots meta tag."""
+    tokens = re.split(r"[\s,]+", meta_robots.lower())
+    return "noindex" in tokens or "none" in tokens
+
+
 def _best_business(schemas: list[StructuredDataReport]) -> BusinessInfo | None:
     found = [s.business for s in schemas if s.business]
-    return min(found, key=lambda b: len(b.missing_fields)) if found else None
+    return max(found, key=lambda b: b.completeness) if found else None
 
 
 def _question_headings(pages: list[ParsedPage]) -> list[str]:
@@ -246,6 +265,37 @@ def _robots_unreachable_issue() -> Issue:
         "Your robots.txt could not be loaded",
         "Your server gave an error for /robots.txt. When that happens, search and AI "
         "crawlers may treat the whole site as off-limits.",
+        0,
+    )
+
+
+def _noindex_issue() -> Issue:
+    return Issue(
+        "noindex",
+        "critical",
+        "Your homepage asks not to be listed",
+        'Your homepage has a "noindex" robots tag. It tells Google, Bing and AI search tools '
+        "not to list the page at all, so they won't show or quote it.",
+        0,
+    )
+
+
+def _schema_quality_issue(broken: int) -> Issue:
+    if broken:
+        return Issue(
+            "schema_broken",
+            "high",
+            "Some structured data is broken",
+            f"{broken} block(s) of structured data have typing mistakes, so AI tools "
+            "can't read them at all.",
+            0,
+        )
+    return Issue(
+        "schema_none",
+        "medium",
+        "No structured data at all",
+        "Your pages have no structured data (schema), the hidden facts machines read "
+        "directly. Adding even basic business schema helps AI tools understand you.",
         0,
     )
 

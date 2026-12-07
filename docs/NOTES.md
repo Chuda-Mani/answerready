@@ -84,6 +84,7 @@ answerready/
 ├── .env.example              template listing the secret keys
 ├── docs/
 │   ├── prototype.html        clickable design (open in a browser, try "Explain mode")
+│   ├── SCORING.md            full scoring rules (for me and for clients)
 │   └── NOTES.md              this file
 ├── .github/workflows/
 │   └── backend-ci.yml        GitHub's automatic checks
@@ -285,3 +286,14 @@ Git (from the main `answerready` folder):
   Bingbot, so they still appear in Google AI Overviews and Bing/Copilot. The old check missed this.
 - **Later:** check the score against reality (≈20 real sites by hand; in v2 ask Perplexity/ChatGPT and
   see whether higher scores really get quoted more).
+- **Scoring rules v2** (full rules now in `docs/SCORING.md`):
+  - **A. noindex check:** a homepage with a `noindex` robots tag loses 5 (critical); Google, Bing and
+    AI search won't list it.
+  - **B. Search bots weighted:** Googlebot 5, Bingbot / OAI-SearchBot / PerplexityBot / Claude-SearchBot
+    2 each (13). Training bots 5 → 2.
+  - **C. No free points:** "no broken schema" (5) now needs at least one readable schema block.
+  - **D. Fair to online businesses:** Organization / Corporation / NGO / OnlineBusiness / OnlineStore
+    aren't asked for address or hours (name 4, phone 3, website 3).
+  - Not done: **E** (split FAQ into visible text + schema), better in step 3 with the AI.
+  - 11 new tests, 162 total. wordpress.org 52 → 50 (business 9 → 12, but llms.txt worth less);
+    python.org 47.

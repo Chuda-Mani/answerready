@@ -130,6 +130,19 @@ def test_most_complete_business_is_chosen():
     assert report.business.missing_fields == ["address", "opening_hours"]
 
 
+def test_online_business_does_not_need_address_or_hours():
+    report = check_json_ld({"@type": "Organization", "name": "Acme", "telephone": "1", "url": URL})
+    assert report.business.is_local is False
+    assert report.business.missing_fields == []
+    assert report.business.completeness == 1.0
+
+
+def test_local_business_needs_address_and_hours():
+    report = check_json_ld({"@type": "Dentist", "name": "Smile", "telephone": "1", "url": URL})
+    assert report.business.is_local is True
+    assert report.business.missing_fields == ["address", "opening_hours"]
+
+
 def test_opening_hours_specification_counts_as_hours():
     report = check_json_ld(
         {
