@@ -28,6 +28,9 @@ MAX_JOBS = 500  # oldest jobs are forgotten first, so memory can't fill up
 # A saved job still "running" but not in memory was cut off by a server restart.
 # (Wait a few minutes first, in case another server process is still running it.)
 STALE_AFTER = timedelta(minutes=5)
+# Daily limit: only checks that are running or finished count (failed ones used no AI).
+COUNTED_STATUSES = ("running", "done")
+COUNT_WINDOW = timedelta(hours=24)
 INTERRUPTED = {
     "status": "failed",
     "reason": "interrupted",
@@ -49,6 +52,7 @@ class Job:
     result: dict | None = None
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     unlocked_at: str | None = None  # when an email unlocked the fixes (step 5c)
+    visitor_hash: str | None = None  # who started it, as a keyed hash (step 5d); never sent out
 
     @property
     def fixes_locked(self) -> bool:
@@ -73,6 +77,8 @@ class Job:
         }
         if self.fixes_locked:
             data["consent_text"] = CONSENT_TEXT
+        if full:
+            data["visitor_hash"] = self.visitor_hash  # database only, never to the browser
         return data
 
     def start_step(self, key: str) -> None:
@@ -106,6 +112,7 @@ def job_from_row(row: dict, now: datetime | None = None) -> Job:
     """Rebuild a job from its saved database row."""
     job = Job(id=row["id"], url=row["url"], created_at=row["created_at"])
     job.unlocked_at = row.get("unlocked_at")
+    job.visitor_hash = row.get("visitor_hash")  # kept, so saving again doesn't erase it
     for key, state in (row.get("steps") or {}).items():
         if key in job.step_states:
             job.step_states[key] = state
@@ -125,8 +132,8 @@ class JobStore:
         self.db = db  # None = memory only (tests, or no database set up)
         self._jobs: OrderedDict[str, Job] = OrderedDict()
 
-    def create(self, url: str) -> Job:
-        job = Job(id=uuid.uuid4().hex, url=url)
+    def create(self, url: str, visitor_hash: str | None = None) -> Job:
+        job = Job(id=uuid.uuid4().hex, url=url, visitor_hash=visitor_hash)
         self._jobs[job.id] = job
         while len(self._jobs) > self.max_jobs:
             self._jobs.popitem(last=False)  # forget the oldest
@@ -143,6 +150,25 @@ class JobStore:
             return job
         row = await self.db.load_audit(job_id)
         return job_from_row(row) if row else None
+
+    async def recent_starts(self, visitor_hash: str, now: datetime | None = None) -> list[datetime]:
+        """When this visitor started checks that count toward the daily limit (running or
+        finished) in the last 24 hours. Uses the database when there is one; if it's down,
+        falls back to what this server remembers rather than blocking real visitors."""
+        since = (now or datetime.now(UTC)) - COUNT_WINDOW
+        if self.db is not None:
+            try:
+                starts = await self.db.recent_audits(visitor_hash, since.isoformat())
+                return [datetime.fromisoformat(s) for s in starts]
+            except DatabaseError as exc:
+                logger.warning("Could not count recent checks: %s", exc)
+        return [
+            started
+            for job in self._jobs.values()
+            if job.visitor_hash == visitor_hash
+            and job.status in COUNTED_STATUSES
+            and (started := datetime.fromisoformat(job.created_at)) >= since
+        ]
 
     async def save(self, job: Job) -> None:
         """Save a job to the database, if there is one. A failure is logged, never raised:

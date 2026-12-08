@@ -19,6 +19,7 @@ DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"  # open-weight (Apache 2.0); Llama 3.
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"  # OpenRouter picks an available free model
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_ALLOWED_ORIGINS = "http://localhost:3000"  # the website on my laptop
+DEFAULT_FREE_CHECKS_PER_DAY = 3  # protects the free AI quota
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,12 @@ class Settings:
     # Supabase database (saved reports, emails). Empty = reports are kept in memory only.
     supabase_url: str = ""
     supabase_key: str = ""
+    # Daily limit (step 5d): new checks per visitor per 24 hours; 0 = no limit.
+    free_checks_per_day: int = DEFAULT_FREE_CHECKS_PER_DAY
+    # Secret mixed into visitor hashes so they can't be turned back into IP addresses.
+    visitor_hash_secret: str = ""
+    # How many proxies in front of the backend add to X-Forwarded-For (0 = none, e.g. local).
+    trusted_proxy_hops: int = 0
 
     def __repr__(self) -> str:  # never show keys, even when debugging
         return (
@@ -52,6 +59,13 @@ def _env(name: str, default: str = "") -> str:
     return value
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return max(0, int(_env(name, str(default))))
+    except ValueError:
+        return default
+
+
 def get_settings() -> Settings:
     return Settings(
         groq_api_key=_env("GROQ_API_KEY"),
@@ -67,4 +81,7 @@ def get_settings() -> Settings:
         ),
         supabase_url=_env("SUPABASE_URL").rstrip("/"),
         supabase_key=_env("SUPABASE_KEY"),
+        free_checks_per_day=_env_int("FREE_CHECKS_PER_DAY", DEFAULT_FREE_CHECKS_PER_DAY),
+        visitor_hash_secret=_env("VISITOR_HASH_SECRET"),
+        trusted_proxy_hops=_env_int("TRUSTED_PROXY_HOPS", 0),
     )

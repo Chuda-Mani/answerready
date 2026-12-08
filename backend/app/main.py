@@ -9,17 +9,18 @@ import re
 from functools import partial
 from typing import Annotated
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.ai.client import AIClient
 from app.audit import run_audit
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
 from app.jobs import AuditRunner, Job, JobStore, run_job
 from app.leads import BadEmail, clean_email
+from app.limits import LimitReached, check_allowed, is_local, visitor_hash, visitor_ip
 
 app = FastAPI(
     title="AnswerReady API",
@@ -58,6 +59,7 @@ def get_audit_runner() -> AuditRunner:
 # "Ask FastAPI for this": lets tests swap in a fake store or runner.
 Store = Annotated[JobStore, Depends(get_job_store)]
 Runner = Annotated[AuditRunner, Depends(get_audit_runner)]
+Config = Annotated[Settings, Depends(get_settings)]
 
 
 class AuditRequest(BaseModel):
@@ -78,13 +80,29 @@ async def start_audit(
     background_tasks: BackgroundTasks,
     store: Store,
     runner: Runner,
+    settings: Config,
+    http_request: Request,
 ) -> dict:
-    """Start checking a website. Answers at once with a job id; poll GET /api/audits/{id}."""
+    """Start checking a website. Answers at once with a job id; poll GET /api/audits/{id}.
+    Each visitor gets a few free checks per 24 hours (429 with a friendly message after)."""
     try:
         url = normalize_url(request.url)
     except BlockedURLError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    job = store.create(url)
+
+    ip = visitor_ip(http_request, settings.trusted_proxy_hops)
+    visitor = visitor_hash(ip, settings.visitor_hash_secret)
+    if not is_local(ip):  # never limit the developer's own computer
+        try:
+            check_allowed(await store.recent_starts(visitor), settings.free_checks_per_day)
+        except LimitReached as exc:
+            raise HTTPException(
+                status_code=429,
+                detail=str(exc),
+                headers={"Retry-After": str(exc.retry_after_seconds)},
+            ) from exc
+
+    job = store.create(url, visitor_hash=visitor)
     await store.save(job)
     background_tasks.add_task(run_job, job, runner, store)
     return job.to_dict()

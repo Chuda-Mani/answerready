@@ -45,6 +45,20 @@ class FakeSupabase:
             row = json.loads(request.content)
             self.rows[row["id"]] = {**self.rows.get(row["id"], {}), **row}
             return httpx.Response(201)
+        if request.method == "GET" and "visitor_hash" in request.url.params:
+            # the daily-limit count: this visitor, since a time, running or finished
+            params = request.url.params
+            assert params["status"] == "in.(running,done)"
+            visitor = params["visitor_hash"].removeprefix("eq.")
+            since = datetime.fromisoformat(params["created_at"].removeprefix("gte."))
+            starts = sorted(
+                r["created_at"]
+                for r in self.rows.values()
+                if r.get("visitor_hash") == visitor
+                and r["status"] in ("running", "done")
+                and datetime.fromisoformat(r["created_at"]) >= since
+            )
+            return httpx.Response(200, json=[{"created_at": s} for s in starts])
         if request.method == "GET":
             wanted = request.url.params["id"].removeprefix("eq.")
             fields = request.url.params["select"].split(",")

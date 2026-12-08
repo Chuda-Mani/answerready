@@ -70,6 +70,7 @@ class ReportDB:
             "created_at": job["created_at"],
             "finished_at": None if job["status"] == "running" else datetime.now(UTC).isoformat(),
             "unlocked_at": job.get("unlocked_at"),
+            "visitor_hash": job.get("visitor_hash"),
         }
         await self._request(
             "POST",
@@ -86,11 +87,27 @@ class ReportDB:
             "audits",
             params={
                 "id": f"eq.{audit_id}",
-                "select": "id,url,status,report,steps,created_at,unlocked_at",
+                "select": "id,url,status,report,steps,created_at,unlocked_at,visitor_hash",
             },
         )
         rows = response.json()
         return rows[0] if rows else None
+
+    async def recent_audits(self, visitor_hash: str, since: str) -> list[str]:
+        """Start times of this visitor's running or finished checks since since (ISO time)."""
+        response = await self._request(
+            "GET",
+            "audits",
+            params={
+                "visitor_hash": f"eq.{visitor_hash}",
+                "created_at": f"gte.{since}",
+                "status": "in.(running,done)",
+                "select": "created_at",
+                "order": "created_at.asc",
+                "limit": "50",
+            },
+        )
+        return [row["created_at"] for row in response.json()]
 
     async def save_lead(self, *, email: str, audit_id: str, site_url: str, consent: str) -> None:
         """Keep an email given to unlock a report, with the consent text the visitor agreed to."""

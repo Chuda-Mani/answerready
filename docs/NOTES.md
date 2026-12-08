@@ -569,3 +569,12 @@ Git (from the main `answerready` folder):
   errors), locked code shown as blurred bars (no real text to un-blur), "Unlock with your email" jumps to the box.
   32 new backend tests (338 total); browser test confirmed no fix code in the page while locked.
   New column: `alter table public.audits add column if not exists unlocked_at timestamptz;`
+- **Step 5d – 3 free checks per visitor per 24 hours** (`app/limits.py`). A visitor = their IP, stored only as
+  a **keyed hash** (HMAC-SHA256 with `VISITOR_HASH_SECRET`): a plain hash of an IPv4 address can be reversed by
+  trying all ~4 billion, a keyed one can't. Only running/finished checks count (failed ones used no AI); the URL is
+  checked first so a typo is never "come back tomorrow". The 4th check gets 429 + Retry-After and "You can run
+  another in about 5 hours". Localhost is never limited. Database down → visitors are let through (logged).
+  Behind the host's proxy, only the address the proxy adds (end of X-Forwarded-For) is trusted, so faked headers
+  don't help (`TRUSTED_PROXY_HOPS`, set in Step 6). Caught a subtle bug before it shipped: reloading a saved report
+  without its hash and saving it again would have erased the hash, so it's now loaded too. 20 new tests (358);
+  the count query verified against the real database (then cleaned up).
