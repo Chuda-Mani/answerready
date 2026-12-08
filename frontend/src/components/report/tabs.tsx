@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { AuditIssue, Crawler, Fix, QuestionsSection } from "@/lib/api";
 
 import { PointsChart, QuestionsBar } from "./charts";
+import { BotMap } from "./innovative";
 import { SEVERITY_STATUS, StatusBadge, StatusIcon } from "./status";
 
 /** Props that make list items slide in one after another. */
@@ -166,6 +167,10 @@ const BOT_GROUPS: { group: Crawler["group"]; title: string; note: string }[] = [
 
 export function BotsTab({ crawlers }: { crawlers: Crawler[] }) {
   return (
+    <div className="flex flex-col gap-4">
+      <Card title="AI access map" subtitle="Which AI bots can reach your site: solid lines get in, broken lines are blocked">
+        <BotMap crawlers={crawlers} />
+      </Card>
     <div className="grid gap-4 lg:grid-cols-3">
       {BOT_GROUPS.map(({ group, title, note }) => (
         <Card key={group} title={title} subtitle={note}>
@@ -185,6 +190,7 @@ export function BotsTab({ crawlers }: { crawlers: Crawler[] }) {
           </ul>
         </Card>
       ))}
+    </div>
     </div>
   );
 }

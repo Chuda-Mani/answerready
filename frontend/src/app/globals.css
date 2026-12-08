@@ -29,6 +29,9 @@
   --status-serious: #f18a59;
   --status-critical: #dc3c3d;
   --status-track: #e7eaee; /* unfilled part of a meter */
+  /* "Your 100 points" grid: earned (teal) vs the highlighted issue (orange). Validated pair. */
+  --viz-earned: #0d9488;
+  --viz-focus: #ea580c;
   color-scheme: light;
 }
 
@@ -51,6 +54,8 @@
   --code-bg: #070b11;
   --code-fg: #e3eaf2;
   --status-track: #263244;
+  --viz-earned: #12a594;
+  --viz-focus: #f0652f;
   color-scheme: dark;
 }
 
@@ -78,6 +83,8 @@
   --color-status-serious: var(--status-serious);
   --color-status-critical: var(--status-critical);
   --color-status-track: var(--status-track);
+  --color-viz-earned: var(--viz-earned);
+  --color-viz-focus: var(--viz-focus);
 
   --font-display: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -139,6 +146,12 @@
 .aurora > span:nth-child(3) { width: 34rem; height: 26rem; left: -10rem; top: 20%; background: var(--blob-c); animation: drift-3 30s ease-in-out infinite alternate; }
 .aurora > span:nth-child(4) { width: 24rem; height: 20rem; left: 30%; top: -8rem; background: var(--blob-d); animation: drift-2 34s ease-in-out infinite alternate-reverse; }
 .aurora.aurora-soft > span { opacity: 0.55; }
+/* A one-time light sweep across a bar as it finishes filling. */
+@keyframes shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
 /* Still aurora: same colours, no drift. Used behind pages with lots of glass (cheaper to draw). */
 .aurora.aurora-still > span { animation: none; }
 

@@ -519,3 +519,14 @@ Git (from the main `answerready` folder):
 - **Phone bug:** one-line ("truncate") titles made a single-column grid as wide as the longest title, pushing the
   five-area card off screen → `grid-cols-1` (column = screen width). Stat labels wrap instead of cutting off.
 - Replayed a **saved real report** in tests (intercepted API call): fast, repeatable, no AI calls.
+- **Bold, animated charts:** 270° **score gauge** (gradient arc with glow, moving tip, ghost arc of the score after the
+  top 3 fixes, "↗ N possible" pill); **"Your 100 points"** grid (one square = one point: filled teal = earned,
+  hollow = missing, grouped by issue; hover/focus an issue and its squares light up orange, click opens its fix);
+  thick glowing **five-area meters** with a one-time shimmer and count-up; **racing points bars** (hover dims the
+  rest); a **questions bar** that fills piece by piece; and an **AI access map** (robot in the middle, bots on three
+  rings — search, training, user — solid green line = allowed, broken red line = blocked, ✓/✕ on every node).
+  Everything animates when scrolled into view. New colours teal `--viz-earned` + orange `--viz-focus` passed the
+  colour-blind checks in light and dark (red next to green failed, so the grid uses filled vs hollow + teal/orange).
+- **Map layout lesson:** spreading each ring separately put some bots at the same angle, so lines ran through other
+  bots. Now all 11 bots have their own direction, 30° apart; inner bots sit at the sides (sideways labels never cross
+  an outer line), outer bots at top and bottom, and the bottom is kept free for the ring names.

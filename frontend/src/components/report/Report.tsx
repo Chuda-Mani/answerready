@@ -9,7 +9,8 @@ import { CountUp } from "@/components/CountUp";
 import { ReportRobot } from "@/components/robot/ReportRobot";
 import type { AuditIssue, AuditResult, Job } from "@/lib/api";
 
-import { AreaMeters, PotentialBar, ScoreRing } from "./charts";
+import { AreaMeters, PotentialBar, ScoreGauge } from "./charts";
+import { PointsGrid } from "./innovative";
 import { ShareCard } from "./ShareCard";
 import { SEVERITY_STATUS, StatusBadge, StatusIcon, statusForPercent } from "./status";
 import { BotsTab, Card, FixesTab, IssuesTab, QuestionsTab } from "./tabs";
@@ -65,7 +66,7 @@ export function Report({ job }: { job: Job }) {
         <div className="relative grid grid-cols-1 items-center justify-items-center gap-6 p-6 sm:p-8 lg:grid-cols-[auto_auto_minmax(0,1fr)] lg:justify-items-stretch lg:gap-10">
           <ReportRobot score={score} topTip={topThree[0] ? { title: topThree[0].title, points: topThree[0].points } : undefined} />
           <div className="flex flex-col items-center gap-3">
-            <ScoreRing score={score} size={208} />
+            <ScoreGauge score={score} potential={afterTopThree > score ? afterTopThree : undefined} size={232} />
             <span className="glass inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-semibold text-ink">
               <StatusIcon status={status} size={16} />
               {result.grade}
@@ -115,29 +116,33 @@ export function Report({ job }: { job: Job }) {
         <StatTile delay={0.28} label="Pages read" value={result.pages_read ?? 1} icon={<PagesIcon />} />
       </div>
 
-      {/* ---------- five areas + biggest wins ---------- */}
+      {/* ---------- your 100 points + five areas ---------- */}
       {/* grid-cols-1 = one column exactly as wide as the screen (long one-line titles can't widen it) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <motion.div {...rise(0.2)}>
+          <Card title="Your 100 points" subtitle="Each square is one point: filled ones you have, hollow ones are waiting for a fix">
+            <PointsGrid score={score} issues={issues} onSelect={seeFix} />
+          </Card>
+        </motion.div>
+        <motion.div {...rise(0.26)}>
           <Card title="Your five areas" subtitle="How the score is made up · hover a bar for details">
             <AreaMeters categories={result.categories ?? []} />
           </Card>
         </motion.div>
-        <motion.div {...rise(0.28)}>
-          <Card title="Biggest wins" subtitle="Fix these first: they add the most points">
-            {topThree.length ? (
-              <ol className="flex flex-col gap-3">
-                {topThree.map((issue, i) => (
-                  <WinCard key={issue.id} rank={i + 1} issue={issue} onSeeFix={() => seeFix(issue.id)} />
-                ))}
-              </ol>
-            ) : (
-              <p className="text-sm text-muted">Nothing to fix: this site is in great shape.</p>
-            )}
-          </Card>
-        </motion.div>
       </div>
 
+      {/* ---------- biggest wins ---------- */}
+      {topThree.length > 0 && (
+        <motion.div {...rise(0.3)}>
+          <Card title="Biggest wins" subtitle="Fix these first: they add the most points">
+            <ol className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+              {topThree.map((issue, i) => (
+                <WinCard key={issue.id} rank={i + 1} issue={issue} onSeeFix={() => seeFix(issue.id)} />
+              ))}
+            </ol>
+          </Card>
+        </motion.div>
+      )}
       <motion.div {...rise(0.3)}>
         <ShareCard host={host} score={score} grade={result.grade ?? ""} />
       </motion.div>
@@ -239,32 +244,33 @@ function StatTile({
 function WinCard({ rank, issue, onSeeFix }: { rank: number; issue: AuditIssue; onSeeFix: () => void }) {
   return (
     <motion.li
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.35 + rank * 0.1 }}
-      className="flex items-center gap-3 rounded-xl border border-line bg-bg/50 p-3 transition hover:border-accent/50"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-bg/50 p-4 transition hover:-translate-y-0.5 hover:border-accent/50"
     >
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft font-mono text-sm font-bold text-accent">
-        #{rank}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-semibold text-ink">{issue.title}</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2">
-          <StatusBadge status={SEVERITY_STATUS[issue.severity]} label={capitalise(issue.severity)} />
-          <span className="font-mono text-xs font-semibold text-ok">+{issue.points} points</span>
+      <div className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#ff8a57] to-[#e0436f] font-mono text-sm font-bold text-white">
+          #{rank}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold leading-snug text-ink">{issue.title}</p>
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            <StatusBadge status={SEVERITY_STATUS[issue.severity]} label={capitalise(issue.severity)} />
+            <span className="rounded-full bg-ok-soft px-2 py-0.5 font-mono text-xs font-bold text-ok">+{issue.points} points</span>
+          </div>
         </div>
       </div>
       <button
         type="button"
         onClick={onSeeFix}
-        className="shrink-0 rounded-lg px-2.5 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent-soft"
+        className="mt-auto self-start rounded-lg px-2.5 py-1.5 text-sm font-semibold text-accent transition hover:bg-accent-soft"
       >
         See the fix →
       </button>
     </motion.li>
   );
 }
-
 function Icon({ children }: { children: React.ReactNode }) {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
