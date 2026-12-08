@@ -13,7 +13,8 @@ import { AreaMeters, PotentialBar, ScoreGauge } from "./charts";
 import { PointsGrid } from "./innovative";
 import { ShareCard } from "./ShareCard";
 import { SEVERITY_STATUS, StatusBadge, StatusIcon, statusForPercent } from "./status";
-import { BotsTab, Card, FixesTab, IssuesTab, QuestionsTab } from "./tabs";
+import { FixesTab } from "./fixes";
+import { BotsTab, Card, IssuesTab, QuestionsTab } from "./tabs";
 
 type TabKey = "issues" | "questions" | "fixes" | "bots";
 
@@ -190,7 +191,7 @@ export function Report({ job }: { job: Job }) {
         >
           {tab === "issues" && <IssuesTab issues={issues} />}
           {tab === "questions" && <QuestionsTab section={result.questions} />}
-          {tab === "fixes" && <FixesTab fixes={fixes} highlightId={highlightFix} />}
+          {tab === "fixes" && <FixesTab fixes={fixes} issues={issues} score={score} highlightId={highlightFix} />}
           {tab === "bots" && <BotsTab crawlers={result.crawlers ?? []} />}
         </motion.div>
       </AnimatePresence>

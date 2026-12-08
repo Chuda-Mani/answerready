@@ -530,3 +530,12 @@ Git (from the main `answerready` folder):
 - **Map layout lesson:** spreading each ring separately put some bots at the same angle, so lines ran through other
   bots. Now all 11 bots have their own direction, 30° apart; inner bots sit at the sides (sideways labels never cross
   an outer line), outer bots at top and bottom, and the bottom is kept free for the ring names.
+- **Fixes tab makeover** (`components/report/fixes.tsx`): a **"Your fix pack" banner** (number of fixes, points they
+  are worth, big "Copy all fixes" button) with a **score-climb bar**: tick "Mark as done" on a fix and the bar grows
+  and the number counts up (e.g. 45 → 82). It's an estimate; the banner says to run a new check once fixes are live.
+  Fixes are **numbered steps** joined by a line (same order as Biggest wins); a done step turns teal with ✓.
+  Each fix shows an icon, +points, severity, AI draft / rules, a **"Where to paste it"** box, and an
+  **editor-style code window** (file type, line numbers, light syntax colours, glowing `[placeholders]`, long code
+  folds after 14 lines). Prose (the answer paragraph) uses the reading font, code the code font.
+  Lesson: a `<code>` tag forces the code font, so it has to be told to inherit; font ligatures turned `<!--` into
+  an arrow, so ligatures are off in code.

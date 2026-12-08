@@ -1,9 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useState } from "react";
 
-import type { AuditIssue, Crawler, Fix, QuestionsSection } from "@/lib/api";
+import type { AuditIssue, Crawler, QuestionsSection } from "@/lib/api";
 
 import { PointsChart, QuestionsBar } from "./charts";
 import { BotMap } from "./innovative";
@@ -93,70 +92,6 @@ export function QuestionsTab({ section }: { section?: QuestionsSection }) {
   );
 }
 
-/* ---------- Fixes ---------- */
-
-// "[your phone number]" is a placeholder; "[Prices](https://...)" is a Markdown link.
-const PLACEHOLDER = /(\[[^[\]\n]{2,80}\](?!\())/g;
-
-export function FixesTab({ fixes, highlightId }: { fixes: Fix[]; highlightId?: string | null }) {
-  if (!fixes.length) return <EmptyNote>No fixes needed.</EmptyNote>;
-  const allText = fixes.map((f) => `### ${f.title}\n${f.where}\n\n${f.code}`).join("\n\n");
-  const anyAi = fixes.some((f) => f.written_by === "ai");
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="glass flex flex-wrap items-center justify-between gap-3 rounded-2xl p-5">
-        <p className="max-w-xl text-sm text-muted">
-          Ready to paste. Fill in anything in <mark className="rounded bg-accent-soft px-1 text-ink">[brackets]</mark>:
-          those are facts we couldn&apos;t find on your site, so we never made them up.
-          {anyAi && " Fixes marked “AI draft” were written by AI from your site’s text: check every fact first."}
-        </p>
-        <CopyButton text={allText} label="Copy all fixes" />
-      </div>
-      {fixes.map((fix, i) => (
-        <motion.article
-          key={fix.id}
-          id={`fix-${fix.id}`}
-          {...slideIn(i)}
-          className={`glass flex scroll-mt-24 flex-col gap-3 rounded-2xl p-5 transition-shadow duration-500 ${
-            highlightId === fix.id ? "ring-2 ring-accent ring-offset-2 ring-offset-bg" : ""
-          }`}
-        >
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold">{fix.title}</h3>
-                <span className="rounded-full border border-line px-2 py-0.5 text-xs font-medium text-muted">
-                  {fix.written_by === "ai" ? "AI draft" : "Written by rules"}
-                </span>
-              </div>
-              <p className="mt-1 text-sm text-muted">{fix.where}</p>
-            </div>
-            <CopyButton text={fix.code} />
-          </div>
-          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-code-bg p-4 font-mono text-[0.8rem] leading-relaxed text-code-fg">
-            <code>
-              {fix.code.split(PLACEHOLDER).map((part, i) =>
-                i % 2 === 1 ? (
-                  <mark key={i} className="rounded bg-[#ff7a4a]/25 px-0.5 text-[#ffb08f]">
-                    {part}
-                  </mark>
-                ) : (
-                  part
-                ),
-              )}
-            </code>
-          </pre>
-          {fix.placeholders.length > 0 && (
-            <p className="text-xs text-muted">
-              Fill in: {fix.placeholders.map((p) => p.slice(1, -1)).join(" · ")}
-            </p>
-          )}
-        </motion.article>
-      ))}
-    </div>
-  );
-}
-
 /* ---------- AI bots ---------- */
 
 const BOT_GROUPS: { group: Crawler["group"]; title: string; note: string }[] = [
@@ -209,28 +144,6 @@ export function Card({ title, subtitle, children }: { title: string; subtitle?: 
 
 function EmptyNote({ children }: { children: React.ReactNode }) {
   return <p className="rounded-2xl border border-dashed border-line bg-panel/60 p-6 text-center text-muted">{children}</p>;
-}
-
-export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [copied, setCopied] = useState(false);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      window.prompt("Copy this text:", text); // clipboard blocked: let the visitor copy by hand
-    }
-  }
-  return (
-    <button
-      type="button"
-      onClick={copy}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm font-semibold text-ink transition hover:border-accent hover:text-accent"
-    >
-      {copied ? "Copied ✓" : label}
-    </button>
-  );
 }
 
 function capitalise(text: string): string {
