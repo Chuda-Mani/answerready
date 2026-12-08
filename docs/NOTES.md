@@ -547,3 +547,14 @@ Git (from the main `answerready` folder):
   context, the flat robot shows instead, and 3D comes back when the context is restored.
 - **Bug: "Show my fixes" seemed to do nothing.** It switched tabs, but the tabs are far below the hero, so nothing
   visible changed. Now it also scrolls down to the tabs.
+- **Step 5a – Supabase set up** (personal account, free plan, Mumbai region). Data API on, auto-grant **off**,
+  RLS **on**. Only the backend talks to the database, with the **secret** key in `.env`; the website never does,
+  so the `NEXT_PUBLIC_...` setup Supabase suggests was skipped on purpose.
+- **Step 5b – Saved reports.** `backend/db/schema.sql` creates `audits` (each check: status, score, full report
+  as JSON, steps) and `leads` (for 5c), with two locks: public access revoked, Row Level Security on.
+  `app/db.py` saves/loads through Supabase's Data API with plain httpx (no new library). Running checks stay in
+  memory (fast polling); each check is saved when it starts and when it ends. Opening a link looks in memory, then
+  the database, so links survive restarts. Database down → the check still works (logged), and an old link says
+  "try again" (503), not "not found". Ids are checked (32 hex characters) before any database call. A check cut off
+  by a restart shows "interrupted, please run it again". 16 new tests with a fake Supabase; a live round trip
+  (save → load → delete) worked against the real database, and a request without a key was refused (401).

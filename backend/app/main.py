@@ -5,6 +5,7 @@ Run locally (from the backend/ folder):
 Then open http://127.0.0.1:8000/docs to try the API in the browser.
 """
 
+import re
 from functools import partial
 from typing import Annotated
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.ai.client import AIClient
 from app.audit import run_audit
 from app.config import get_settings
+from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
 from app.jobs import AuditRunner, JobStore, run_job
 
@@ -36,7 +38,10 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 
-job_store = JobStore()
+# Saves checks to Supabase when SUPABASE_URL and SUPABASE_KEY are set; memory only otherwise.
+job_store = JobStore(db=ReportDB.from_settings(get_settings()))
+
+JOB_ID = re.compile(r"[0-9a-f]{32}")  # what store.create makes; anything else can't exist
 
 
 def get_job_store() -> JobStore:
@@ -79,14 +84,22 @@ async def start_audit(
     except BlockedURLError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     job = store.create(url)
-    background_tasks.add_task(run_job, job, runner)
+    await store.save(job)
+    background_tasks.add_task(run_job, job, runner, store)
     return job.to_dict()
 
 
 @app.get("/api/audits/{job_id}")
-def get_audit(job_id: str, store: Store) -> dict:
-    """Progress of a check, and the full report once it's finished."""
-    job = store.get(job_id)
+async def get_audit(job_id: str, store: Store) -> dict:
+    """Progress of a check, and the full report once it's finished (also days later)."""
+    job = None
+    if JOB_ID.fullmatch(job_id):
+        try:
+            job = await store.find(job_id)
+        except DatabaseError as exc:
+            raise HTTPException(
+                status_code=503, detail="We couldn't load this report right now. Please try again."
+            ) from exc
     if job is None:
         raise HTTPException(status_code=404, detail="No check found with that id.")
     return job.to_dict()

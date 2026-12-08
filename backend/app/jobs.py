@@ -4,8 +4,9 @@ A check takes 5-30 seconds, so the API starts it in the background and answers a
 with a job id. The website then asks for the job every second or so ("polling") to show
 progress and, at the end, the report.
 
-Jobs live in memory: simple, but they disappear when the server restarts.
-Step 5 replaces this with the Supabase database.
+Running jobs live in memory (progress is asked for every second, so memory is fastest).
+When the database is set up, each job is also saved when it starts and when it ends, so a
+report link keeps working after a server restart or the next day.
 """
 
 from __future__ import annotations
@@ -15,13 +16,22 @@ import uuid
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.audit import STEPS
+from app.db import DatabaseError, ReportDB
 
 logger = logging.getLogger(__name__)
 
 MAX_JOBS = 500  # oldest jobs are forgotten first, so memory can't fill up
+# A saved job still "running" but not in memory was cut off by a server restart.
+# (Wait a few minutes first, in case another server process is still running it.)
+STALE_AFTER = timedelta(minutes=5)
+INTERRUPTED = {
+    "status": "failed",
+    "reason": "interrupted",
+    "message": "This check was interrupted because our server restarted. Please run it again.",
+}
 
 # A runner is run_audit (or a fake one in tests): (url, on_progress=...) -> report dict
 AuditRunner = Callable[..., Awaitable[dict]]
@@ -68,9 +78,26 @@ class Job:
                 self.step_states[step] = "skipped"
 
 
+def job_from_row(row: dict, now: datetime | None = None) -> Job:
+    """Rebuild a job from its saved database row."""
+    job = Job(id=row["id"], url=row["url"], created_at=row["created_at"])
+    for key, state in (row.get("steps") or {}).items():
+        if key in job.step_states:
+            job.step_states[key] = state
+    if row["status"] != "running":
+        job.status = row["status"]
+        job.result = row.get("report")
+        return job
+    started = datetime.fromisoformat(row["created_at"])
+    if (now or datetime.now(UTC)) - started > STALE_AFTER:
+        job.finish({**INTERRUPTED, "url": row["url"]})
+    return job
+
+
 class JobStore:
-    def __init__(self, max_jobs: int = MAX_JOBS):
+    def __init__(self, max_jobs: int = MAX_JOBS, db: ReportDB | None = None):
         self.max_jobs = max_jobs
+        self.db = db  # None = memory only (tests, or no database set up)
         self._jobs: OrderedDict[str, Job] = OrderedDict()
 
     def create(self, url: str) -> Job:
@@ -81,10 +108,29 @@ class JobStore:
         return job
 
     def get(self, job_id: str) -> Job | None:
+        """A job from memory only."""
         return self._jobs.get(job_id)
 
+    async def find(self, job_id: str) -> Job | None:
+        """A job from memory, else from the database. Raises DatabaseError if it's down."""
+        job = self.get(job_id)
+        if job is not None or self.db is None:
+            return job
+        row = await self.db.load_audit(job_id)
+        return job_from_row(row) if row else None
 
-async def run_job(job: Job, runner: AuditRunner) -> None:
+    async def save(self, job: Job) -> None:
+        """Save a job to the database, if there is one. A failure is logged, never raised:
+        the check itself still works, only the saved copy is missing."""
+        if self.db is None:
+            return
+        try:
+            await self.db.save_audit(job.to_dict())
+        except DatabaseError as exc:
+            logger.warning("Could not save check %s: %s", job.id, exc)
+
+
+async def run_job(job: Job, runner: AuditRunner, store: JobStore | None = None) -> None:
     """Run one audit and store its result on the job. Never raises."""
     try:
         result = await runner(job.url, on_progress=job.start_step)
@@ -97,3 +143,5 @@ async def run_job(job: Job, runner: AuditRunner) -> None:
             "url": job.url,
         }
     job.finish(result)
+    if store is not None:
+        await store.save(job)

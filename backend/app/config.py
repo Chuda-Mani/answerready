@@ -31,12 +31,16 @@ class Settings:
     ollama_base_url: str = DEFAULT_OLLAMA_BASE_URL
     # Websites allowed to call this API from a browser (CORS). Comma-separated in .env.
     allowed_origins: tuple[str, ...] = (DEFAULT_ALLOWED_ORIGINS,)
+    # Supabase database (saved reports, emails). Empty = reports are kept in memory only.
+    supabase_url: str = ""
+    supabase_key: str = ""
 
     def __repr__(self) -> str:  # never show keys, even when debugging
         return (
             f"Settings(groq={'set' if self.groq_api_key else 'not set'}, "
             f"openrouter={'set' if self.openrouter_api_key else 'not set'}, "
-            f"ollama_model={self.ollama_model!r})"
+            f"ollama_model={self.ollama_model!r}, "
+            f"database={'set' if self.supabase_url and self.supabase_key else 'not set'})"
         )
 
 
@@ -61,4 +65,6 @@ def get_settings() -> Settings:
             for origin in _env("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
             if origin.strip()
         ),
+        supabase_url=_env("SUPABASE_URL").rstrip("/"),
+        supabase_key=_env("SUPABASE_KEY"),
     )
