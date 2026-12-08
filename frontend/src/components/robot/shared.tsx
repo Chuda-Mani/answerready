@@ -20,14 +20,27 @@ function subscribeToMotion(callback: () => void) {
   return () => query.removeEventListener("change", callback);
 }
 
-function canDo3D(): boolean {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+// Tested once per page load. React calls canDo3D on every render (every key typed in the URL
+// box), and each test used to leave a WebGL context behind; browsers allow about 16, then
+// kill the oldest one: the robot's, leaving a blank box.
+let hasWebGL: boolean | undefined;
+
+function webGLWorks(): boolean {
+  if (hasWebGL !== undefined) return hasWebGL;
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("webgl2") ?? canvas.getContext("webgl"));
+    const gl = canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    hasWebGL = Boolean(gl);
+    gl?.getExtension("WEBGL_lose_context")?.loseContext(); // hand the test context straight back
   } catch {
-    return false;
+    hasWebGL = false;
   }
+  return hasWebGL;
+}
+
+function canDo3D(): boolean {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  return webGLWorks();
 }
 
 /** { use3D, lowPower }: 3D only with WebGL and without "reduce motion"; phones go easy. */
@@ -41,15 +54,20 @@ export function useRobotSupport() {
   return { use3D, lowPower };
 }
 
-/** True a moment after the 3D robot mounts, so it can fade in over the flat one. */
+/**
+ * { ready, onLostChange }: ready is true a moment after the 3D robot mounts (so it fades in over
+ * the flat one) and false while the browser has taken its 3D context away (the flat robot shows
+ * instead of a blank box). Pass onLostChange to Robot3D.
+ */
 export function useRobotReady(use3D: boolean) {
-  const [ready, setReady] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const [lost, setLost] = useState(false);
   useEffect(() => {
     if (!use3D) return;
-    const timer = setTimeout(() => setReady(true), 400);
+    const timer = setTimeout(() => setMounted(true), 400);
     return () => clearTimeout(timer);
   }, [use3D]);
-  return ready;
+  return { ready: mounted && !lost, onLostChange: setLost };
 }
 
 /** The robot's speech bubble. The first message shows at once; later ones animate in. */

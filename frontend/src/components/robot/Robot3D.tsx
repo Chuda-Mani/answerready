@@ -220,11 +220,14 @@ export default function Robot3D({
   lowPower,
   gaze = NO_GAZE,
   mood = "neutral",
+  onLostChange,
 }: {
   active: boolean;
   lowPower: boolean;
   gaze?: RefObject<Gaze>;
   mood?: Mood;
+  /** Told when the browser takes the 3D context away (true) or gives it back (false). */
+  onLostChange?: (lost: boolean) => void;
 }) {
   return (
     <Canvas
@@ -234,6 +237,10 @@ export default function Robot3D({
       camera={{ position: [0, 0.15, 5.8], fov: 34 }}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       aria-hidden="true"
+      onCreated={({ gl }) => {
+        gl.domElement.addEventListener("webglcontextlost", () => onLostChange?.(true));
+        gl.domElement.addEventListener("webglcontextrestored", () => onLostChange?.(false));
+      }}
     >
       {/* Soft, even light: a friendly toy, not a shiny machine */}
       <hemisphereLight args={["#ffffff", "#ffe2d4", 1.3]} />

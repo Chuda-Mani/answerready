@@ -26,7 +26,7 @@ function openingLine(score: number): string {
 
 export function ReportRobot({ score, topTip }: { score: number; topTip?: { title: string; points: number } }) {
   const { use3D, lowPower } = useRobotSupport();
-  const ready = useRobotReady(use3D);
+  const { ready, onLostChange } = useRobotReady(use3D);
   const box = useRef<HTMLDivElement>(null);
   const [onScreen, setOnScreen] = useState(true);
   const [line, setLine] = useState(0);
@@ -64,7 +64,7 @@ export function ReportRobot({ score, topTip }: { score: number; topTip?: { title
         </div>
         {use3D && (
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <Robot3D active={onScreen} lowPower={lowPower} mood={moodFor(score)} />
+            <Robot3D active={onScreen} lowPower={lowPower} mood={moodFor(score)} onLostChange={onLostChange} />
           </div>
         )}
       </div>

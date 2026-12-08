@@ -52,6 +52,12 @@ export function Report({ job }: { job: Job }) {
     setTimeout(() => setHighlightFix(null), 2600);
   }
 
+  // "Show my fixes": open the Fixes tab AND scroll down to it (the tabs are far below the hero).
+  function showFixes() {
+    setTab("fixes");
+    setTimeout(() => document.getElementById("report-tabs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+  }
+
   const tabs: { key: TabKey; label: string; short: string; count?: number }[] = [
     { key: "issues", label: "Issues", short: "Issues", count: issues.length },
     { key: "questions", label: "Questions people ask AI", short: "Questions", count: questions.length || undefined },
@@ -90,7 +96,7 @@ export function Report({ job }: { job: Job }) {
             <div className="flex flex-wrap justify-center gap-2 lg:justify-start">
               <button
                 type="button"
-                onClick={() => setTab("fixes")}
+                onClick={showFixes}
                 className="rounded-xl bg-gradient-to-r from-[#c8431a] to-[#b8325a] px-4 py-2 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgba(184,50,90,0.8)] transition hover:brightness-110"
               >
                 Show my fixes
@@ -149,7 +155,7 @@ export function Report({ job }: { job: Job }) {
       </motion.div>
 
       {/* ---------- tabs ---------- */}
-      <div role="tablist" aria-label="Report sections" className="grid grid-cols-4 border-b border-line sm:flex sm:gap-1">
+      <div id="report-tabs" role="tablist" aria-label="Report sections" className="grid scroll-mt-24 grid-cols-4 border-b border-line sm:flex sm:gap-1">
         {tabs.map((t) => (
           <button
             key={t.key}

@@ -539,3 +539,11 @@ Git (from the main `answerready` folder):
   folds after 14 lines). Prose (the answer paragraph) uses the reading font, code the code font.
   Lesson: a `<code>` tag forces the code font, so it has to be told to inherit; font ligatures turned `<!--` into
   an arrow, so ligatures are off in code.
+- **Bug: robot turned into a white box with a sad-face icon** after typing in the URL box. Cause: the "can this device
+  do 3D?" test made a new WebGL context on *every* render (React re-runs that check each render, and the hero robot
+  re-renders on every key). Browsers allow ~16 contexts, then kill the oldest, which was the robot's. Proved it with
+  a test: 24 keys made 25 contexts and the browser warned "Too many active WebGL contexts". Fix: test once per page
+  and hand the test context back; after the fix, 24 keys made 0. Safety net: if the browser still drops the robot's
+  context, the flat robot shows instead, and 3D comes back when the context is restored.
+- **Bug: "Show my fixes" seemed to do nothing.** It switched tabs, but the tabs are far below the hero, so nothing
+  visible changed. Now it also scrolls down to the tabs.

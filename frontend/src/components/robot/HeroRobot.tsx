@@ -37,7 +37,7 @@ function messageFor(focused: boolean, text: string, idleIndex: number): string {
 
 export function HeroRobot() {
   const { use3D, lowPower } = useRobotSupport();
-  const ready = useRobotReady(use3D);
+  const { ready, onLostChange } = useRobotReady(use3D);
   const signal = useSyncExternalStore(robotSignal.subscribe, robotSignal.get, serverRobotSignal);
   const box = useRef<HTMLDivElement>(null);
   const gaze = useRef<Gaze>({ active: false, x: 0, y: 0, lastKeyAt: 0 });
@@ -99,7 +99,7 @@ export function HeroRobot() {
         </div>
         {use3D && (
           <div className={`absolute inset-0 transition-opacity duration-700 ${ready ? "opacity-100" : "opacity-0"}`}>
-            <Robot3D active={onScreen} lowPower={lowPower} gaze={gaze} />
+            <Robot3D active={onScreen} lowPower={lowPower} gaze={gaze} onLostChange={onLostChange} />
           </div>
         )}
       </div>
