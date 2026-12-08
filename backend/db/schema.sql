@@ -15,8 +15,12 @@ create table if not exists public.audits (
   steps         jsonb,                         -- which steps finished, e.g. {"pages": "done"}
   visitor_hash  text,                          -- step 5d: a one-way hash, never the raw IP address
   created_at    timestamptz not null default now(),
-  finished_at   timestamptz
+  finished_at   timestamptz,
+  unlocked_at   timestamptz                    -- step 5c: when an email unlocked the fixes
 );
+-- Added in step 5c (for databases made before it; harmless otherwise):
+alter table public.audits add column if not exists unlocked_at timestamptz;
+
 create index if not exists audits_visitor_created on public.audits (visitor_hash, created_at desc);
 
 -- Step 5c: emails given to unlock the fixes, with the exact consent text the visitor saw.

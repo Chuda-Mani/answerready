@@ -69,6 +69,7 @@ class ReportDB:
             "steps": {step["key"]: step["state"] for step in job.get("steps", [])},
             "created_at": job["created_at"],
             "finished_at": None if job["status"] == "running" else datetime.now(UTC).isoformat(),
+            "unlocked_at": job.get("unlocked_at"),
         }
         await self._request(
             "POST",
@@ -83,7 +84,19 @@ class ReportDB:
         response = await self._request(
             "GET",
             "audits",
-            params={"id": f"eq.{audit_id}", "select": "id,url,status,report,steps,created_at"},
+            params={
+                "id": f"eq.{audit_id}",
+                "select": "id,url,status,report,steps,created_at,unlocked_at",
+            },
         )
         rows = response.json()
         return rows[0] if rows else None
+
+    async def save_lead(self, *, email: str, audit_id: str, site_url: str, consent: str) -> None:
+        """Keep an email given to unlock a report, with the consent text the visitor agreed to."""
+        await self._request(
+            "POST",
+            "leads",
+            json={"email": email, "audit_id": audit_id, "site_url": site_url, "consent": consent},
+            headers={"Prefer": "return=minimal"},
+        )

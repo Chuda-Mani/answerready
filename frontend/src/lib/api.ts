@@ -63,6 +63,7 @@ export interface Fix {
   code: string;
   written_by: "code" | "ai";
   placeholders: string[];
+  lines?: number; // locked reports: how many lines the hidden code has
 }
 
 export interface BusinessDetails {
@@ -110,6 +111,11 @@ export interface Job {
   created_at: string;
   steps: JobStep[];
   result: AuditResult | null;
+  unlocked_at?: string | null;
+  /** True while the fix code is held back until an email unlocks it (step 5c). */
+  fixes_locked?: boolean;
+  /** The exact consent sentence to show next to the email box (only while locked). */
+  consent_text?: string;
 }
 
 /** An error whose message is safe and friendly to show to visitors. */
@@ -161,4 +167,19 @@ export function startAudit(url: string): Promise<Job> {
 /** Progress of a check, and the report once it's finished. */
 export function getAudit(id: string): Promise<Job> {
   return request<Job>(`/api/audits/${encodeURIComponent(id)}`);
+}
+
+/** Unlock a report's fixes with an email. Answers with the job, fixes included. */
+export async function unlockAudit(id: string, email: string, consent: boolean): Promise<Job> {
+  try {
+    return await request<Job>(`/api/audits/${encodeURIComponent(id)}/unlock`, {
+      method: "POST",
+      body: JSON.stringify({ email, consent }),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 422) {
+      throw new ApiError("Please enter your email address.", 422);
+    }
+    throw error;
+  }
 }

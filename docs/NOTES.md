@@ -558,3 +558,14 @@ Git (from the main `answerready` folder):
   "try again" (503), not "not found". Ids are checked (32 hex characters) before any database call. A check cut off
   by a restart shows "interrupted, please run it again". 16 new tests with a fake Supabase; a live round trip
   (save → load → delete) worked against the real database, and a request without a key was refused (401).
+- **Step 5c – Email unlock.** Reports are sent **without fix code** until unlocked (titles, points and
+  where-to-paste notes stay, so visitors see what's waiting). Locked is the default in `Job.to_dict()`; only the
+  database save asks for `full=True`. `POST /api/audits/{id}/unlock {email, consent}` checks the email
+  (`app/leads.py`: real-looking, no throwaway inboxes), needs the consent box ticked, saves the email to `leads`
+  with the **exact consent sentence** (kept in one place, `CONSENT_TEXT`, and sent to the website so the shown and
+  stored text can't differ), and sets `audits.unlocked_at`, so the link stays unlocked. Emails never go in logs; if
+  the lead can't be saved, the visitor still gets the fixes (logged). Consent text is honest: no automatic emails
+  yet, "reply stop" to unsubscribe. Website: an unlock panel (robot + lock, email box, consent checkbox, clear
+  errors), locked code shown as blurred bars (no real text to un-blur), "Unlock with your email" jumps to the box.
+  32 new backend tests (338 total); browser test confirmed no fix code in the page while locked.
+  New column: `alter table public.audits add column if not exists unlocked_at timestamptz;`

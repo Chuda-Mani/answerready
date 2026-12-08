@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Aurora } from "@/components/Aurora";
 import { CountUp } from "@/components/CountUp";
 import { ReportRobot } from "@/components/robot/ReportRobot";
-import type { AuditIssue, AuditResult, Job } from "@/lib/api";
+import { type AuditIssue, type AuditResult, type Job, unlockAudit } from "@/lib/api";
 
 import { AreaMeters, PotentialBar, ScoreGauge } from "./charts";
 import { PointsGrid } from "./innovative";
@@ -25,7 +25,9 @@ const rise = (delay = 0) => ({
 });
 
 /** The full report for one finished check. */
-export function Report({ job }: { job: Job }) {
+export function Report({ job: firstJob }: { job: Job }) {
+  // Starts as the report from the server; replaced by the unlocked one after an email (5c).
+  const [job, setJob] = useState(firstJob);
   const result = job.result as AuditResult;
   const [tab, setTab] = useState<TabKey>("issues");
   const [highlightFix, setHighlightFix] = useState<string | null>(null);
@@ -197,7 +199,17 @@ export function Report({ job }: { job: Job }) {
         >
           {tab === "issues" && <IssuesTab issues={issues} />}
           {tab === "questions" && <QuestionsTab section={result.questions} />}
-          {tab === "fixes" && <FixesTab fixes={fixes} issues={issues} score={score} highlightId={highlightFix} />}
+          {tab === "fixes" && (
+            <FixesTab
+              fixes={fixes}
+              issues={issues}
+              score={score}
+              highlightId={highlightFix}
+              locked={Boolean(job.fixes_locked)}
+              consentText={job.consent_text}
+              onUnlock={async (email, consent) => setJob(await unlockAudit(job.id, email, consent))}
+            />
+          )}
           {tab === "bots" && <BotsTab crawlers={result.crawlers ?? []} />}
         </motion.div>
       </AnimatePresence>

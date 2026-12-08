@@ -18,7 +18,8 @@ from app.audit import run_audit
 from app.config import get_settings
 from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
-from app.jobs import AuditRunner, JobStore, run_job
+from app.jobs import AuditRunner, Job, JobStore, run_job
+from app.leads import BadEmail, clean_email
 
 app = FastAPI(
     title="AnswerReady API",
@@ -89,9 +90,13 @@ async def start_audit(
     return job.to_dict()
 
 
-@app.get("/api/audits/{job_id}")
-async def get_audit(job_id: str, store: Store) -> dict:
-    """Progress of a check, and the full report once it's finished (also days later)."""
+class UnlockRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320, examples=["you@yourbusiness.com"])
+    consent: bool = Field(description="The visitor ticked the consent box")
+
+
+async def find_job(job_id: str, store: JobStore) -> Job:
+    """The check with this id (memory, then database), or a friendly 404 / 503."""
     job = None
     if JOB_ID.fullmatch(job_id):
         try:
@@ -102,4 +107,27 @@ async def get_audit(job_id: str, store: Store) -> dict:
             ) from exc
     if job is None:
         raise HTTPException(status_code=404, detail="No check found with that id.")
+    return job
+
+
+@app.get("/api/audits/{job_id}")
+async def get_audit(job_id: str, store: Store) -> dict:
+    """Progress of a check, and the report once it's finished (also days later).
+    Fix code is left out until the report is unlocked with an email."""
+    return (await find_job(job_id, store)).to_dict()
+
+
+@app.post("/api/audits/{job_id}/unlock")
+async def unlock_audit(job_id: str, request: UnlockRequest, store: Store) -> dict:
+    """Unlock a report's fixes with an email (kept as a lead, with the consent text)."""
+    job = await find_job(job_id, store)
+    if job.status != "done" or not (job.result or {}).get("fixes"):
+        raise HTTPException(status_code=409, detail="This report has no fixes to unlock.")
+    if not request.consent:
+        raise HTTPException(status_code=400, detail="Please tick the box to agree, then unlock.")
+    try:
+        email = clean_email(request.email)
+    except BadEmail as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await store.unlock(job, email)
     return job.to_dict()

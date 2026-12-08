@@ -20,6 +20,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.audit import STEPS
 from app.db import DatabaseError, ReportDB
+from app.leads import CONSENT_TEXT
 
 logger = logging.getLogger(__name__)
 
@@ -47,18 +48,32 @@ class Job:
     )  # each step: "waiting", "running", "done" or "skipped"
     result: dict | None = None
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    unlocked_at: str | None = None  # when an email unlocked the fixes (step 5c)
 
-    def to_dict(self) -> dict:
-        return {
+    @property
+    def fixes_locked(self) -> bool:
+        return bool(self.result and self.result.get("fixes")) and self.unlocked_at is None
+
+    def to_dict(self, *, full: bool = False) -> dict:
+        """The job as JSON. Locked reports have their fix code removed (only titles, points
+        and where-to-paste notes stay) unless full=True, which only the database save uses."""
+        data = {
             "id": self.id,
             "url": self.url,
             "status": self.status,
             "created_at": self.created_at,
+            "unlocked_at": self.unlocked_at,
             "steps": [
                 {"key": key, "label": label, "state": self.step_states[key]} for key, label in STEPS
             ],
-            "result": self.result,
+            "result": self.result
+            if full or not self.fixes_locked
+            else _without_fix_code(self.result),
+            "fixes_locked": self.fixes_locked,
         }
+        if self.fixes_locked:
+            data["consent_text"] = CONSENT_TEXT
+        return data
 
     def start_step(self, key: str) -> None:
         """Mark the running step done and `key` as running."""
@@ -78,9 +93,19 @@ class Job:
                 self.step_states[step] = "skipped"
 
 
+def _without_fix_code(result: dict) -> dict:
+    """A copy of the report whose fixes keep their title, points and notes, but not the code."""
+    locked = [
+        {**fix, "code": "", "placeholders": [], "lines": fix.get("code", "").count("\n") + 1}
+        for fix in result.get("fixes", [])
+    ]
+    return {**result, "fixes": locked}
+
+
 def job_from_row(row: dict, now: datetime | None = None) -> Job:
     """Rebuild a job from its saved database row."""
     job = Job(id=row["id"], url=row["url"], created_at=row["created_at"])
+    job.unlocked_at = row.get("unlocked_at")
     for key, state in (row.get("steps") or {}).items():
         if key in job.step_states:
             job.step_states[key] = state
@@ -125,9 +150,24 @@ class JobStore:
         if self.db is None:
             return
         try:
-            await self.db.save_audit(job.to_dict())
+            await self.db.save_audit(job.to_dict(full=True))
         except DatabaseError as exc:
             logger.warning("Could not save check %s: %s", job.id, exc)
+
+    async def unlock(self, job: Job, email: str) -> None:
+        """Unlock a report's fixes and keep the email as a lead. Database trouble is logged
+        (never the email itself) and doesn't stop the visitor from getting their fixes."""
+        if job.unlocked_at is None:
+            job.unlocked_at = datetime.now(UTC).isoformat()
+            await self.save(job)
+        if self.db is None:
+            return
+        try:
+            await self.db.save_lead(
+                email=email, audit_id=job.id, site_url=job.url, consent=CONSENT_TEXT
+            )
+        except DatabaseError as exc:
+            logger.warning("Could not save the email for check %s: %s", job.id, exc)
 
 
 async def run_job(job: Job, runner: AuditRunner, store: JobStore | None = None) -> None:

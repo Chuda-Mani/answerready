@@ -18,12 +18,14 @@ URL = "https://demo.supabase.co"
 
 
 class FakeSupabase:
-    """Enough of Supabase's Data API for the audits table: upsert and select by id."""
+    """Enough of Supabase's Data API: audits (upsert, select by id) and leads (insert)."""
 
     def __init__(self):
         self.rows: dict[str, dict] = {}
+        self.leads: list[dict] = []
         self.requests: list[httpx.Request] = []
         self.down = False
+        self.leads_down = False
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -31,6 +33,12 @@ class FakeSupabase:
             raise httpx.ConnectError("no route to host")
         if request.headers.get("apikey") != KEY:
             return httpx.Response(401, json={"message": "Invalid API key"})
+        if request.url.path == "/rest/v1/leads":
+            if self.leads_down:
+                return httpx.Response(500, json={"message": "something broke"})
+            assert request.method == "POST"
+            self.leads.append(json.loads(request.content))
+            return httpx.Response(201)
         assert request.url.path == "/rest/v1/audits"
         if request.method == "POST":
             assert "resolution=merge-duplicates" in request.headers["prefer"]

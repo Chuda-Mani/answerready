@@ -12,9 +12,10 @@
  */
 
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 
 import { CountUp } from "@/components/CountUp";
+import { LogoMark } from "@/components/Logo";
 import type { AuditIssue, Fix } from "@/lib/api";
 
 import { SEVERITY_STATUS, StatusBadge } from "./status";
@@ -29,11 +30,18 @@ export function FixesTab({
   issues,
   score,
   highlightId,
+  locked = false,
+  consentText = "",
+  onUnlock,
 }: {
   fixes: Fix[];
   issues: AuditIssue[];
   score: number;
   highlightId?: string | null;
+  /** Fix code held back until an email unlocks it (step 5c). */
+  locked?: boolean;
+  consentText?: string;
+  onUnlock?: (email: string, consent: boolean) => Promise<void>;
 }) {
   const [done, setDone] = useState<Set<string>>(new Set());
 
@@ -70,15 +78,22 @@ export function FixesTab({
 
   return (
     <div className="flex flex-col gap-6">
-      <FixPackBanner
-        count={fixes.length}
-        doneCount={done.size}
-        score={score}
-        projected={projected}
-        possible={possible}
-        allText={allText}
-        anyAi={anyAi}
-      />
+      <AnimatePresence mode="wait" initial={false}>
+        {locked && onUnlock ? (
+          <UnlockPanel key="locked" count={fixes.length} points={possible - score} consentText={consentText} onUnlock={onUnlock} />
+        ) : (
+          <FixPackBanner
+            key="unlocked"
+            count={fixes.length}
+            doneCount={done.size}
+            score={score}
+            projected={projected}
+            possible={possible}
+            allText={allText}
+            anyAi={anyAi}
+          />
+        )}
+      </AnimatePresence>
 
       <ol className="relative flex flex-col gap-5">
         {ordered.map(({ fix, points }, i) => (
@@ -92,6 +107,7 @@ export function FixesTab({
             done={done.has(fix.id)}
             onToggle={() => toggle(fix.id)}
             highlighted={highlightId === fix.id}
+            locked={locked}
           />
         ))}
       </ol>
@@ -236,6 +252,7 @@ function FixStep({
   done,
   onToggle,
   highlighted,
+  locked,
 }: {
   step: number;
   last: boolean;
@@ -245,6 +262,7 @@ function FixStep({
   done: boolean;
   onToggle: () => void;
   highlighted: boolean;
+  locked: boolean;
 }) {
   return (
     <motion.li
@@ -304,7 +322,7 @@ function FixStep({
               </span>
             </div>
           </div>
-          <DoneToggle done={done} onToggle={onToggle} />
+          {!locked && <DoneToggle done={done} onToggle={onToggle} />}
         </div>
 
         {/* where to paste */}
@@ -319,7 +337,7 @@ function FixStep({
           </p>
         </div>
 
-        <CodeWindow fix={fix} />
+        {locked ? <LockedCode fix={fix} /> : <CodeWindow fix={fix} />}
 
         {fix.placeholders.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
@@ -359,6 +377,193 @@ function DoneToggle({ done, onToggle }: { done: boolean; onToggle: () => void })
   );
 }
 
+/* ---------- locked: unlock with an email (step 5c) ---------- */
+
+function UnlockPanel({
+  count,
+  points,
+  consentText,
+  onUnlock,
+}: {
+  count: number;
+  points: number;
+  consentText: string;
+  onUnlock: (email: string, consent: boolean) => Promise<void>;
+}) {
+  const [email, setEmail] = useState("");
+  const [agreed, setAgreed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!agreed) {
+      setError("Please tick the box to agree, then unlock.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await onUnlock(email.trim(), agreed); // on success this panel is replaced by the fixes
+    } catch (problem) {
+      setError(problem instanceof Error ? problem.message : "Something went wrong. Please try again.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <motion.section
+      id="unlock"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.25 } }}
+      transition={{ duration: 0.45, ease: "easeOut" }}
+      className="relative scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-br from-[#ff8a57] via-[#d2461b] to-[#b8325a] p-[1.5px] shadow-[0_18px_50px_-20px_rgba(210,70,27,0.55)]"
+    >
+      <div className="glass relative grid gap-6 rounded-[calc(1.5rem-1.5px)] p-5 sm:p-7 md:grid-cols-[auto_minmax(0,1fr)] md:items-center">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 -left-16 size-64 rounded-full bg-[radial-gradient(circle,rgba(125,235,208,0.22),transparent_65%)]"
+        />
+        {/* the robot, holding the fixes behind a little lock */}
+        <div className="relative mx-auto hidden md:block" aria-hidden="true">
+          <LogoMark size={104} className="h-auto w-[104px] animate-float drop-shadow-[0_14px_24px_rgba(200,67,26,0.35)]" />
+          <span className="absolute -right-2 -bottom-1 grid size-10 place-items-center rounded-full bg-gradient-to-br from-[#2dd4bf] to-viz-earned text-white shadow-[0_6px_16px_-4px_rgba(13,148,136,0.8)] ring-4 ring-panel">
+            <LockIcon className="size-5" />
+          </span>
+        </div>
+
+        <div className="relative">
+          <p className="text-xs font-bold tracking-[0.18em] text-accent uppercase">Your fix pack is ready</p>
+          <h3 className="mt-1 text-2xl font-extrabold tracking-tight">
+            {count} {count === 1 ? "fix" : "fixes"}, worth <span className="text-gradient">+{points} points</span>
+          </h3>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+            Ready-to-paste code written for your site. Enter your email to see and copy every fix.
+          </p>
+
+          <form onSubmit={submit} className="mt-4 flex flex-col gap-3" noValidate>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <label htmlFor="unlock-email" className="sr-only">
+                Your email
+              </label>
+              <input
+                id="unlock-email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                required
+                placeholder="you@yourbusiness.com"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "unlock-error" : undefined}
+                className="min-w-0 flex-1 rounded-xl border border-line bg-bg/70 px-4 py-3 text-ink placeholder:text-muted/70 focus:border-accent focus:ring-4 focus:ring-accent/20 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#c8431a] to-[#b8325a] px-5 py-3 font-semibold text-white shadow-[0_10px_24px_-10px_rgba(200,67,26,0.8)] transition hover:-translate-y-0.5 disabled:translate-y-0 disabled:opacity-70"
+              >
+                {busy ? (
+                  <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
+                ) : (
+                  <LockIcon className="size-4" open />
+                )}
+                {busy ? "Unlocking…" : "Unlock my fixes"}
+              </button>
+            </div>
+            <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted">
+              <input
+                type="checkbox"
+                checked={agreed}
+                onChange={(event) => setAgreed(event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[#c8431a]"
+              />
+              <span>{consentText}</span>
+            </label>
+            <AnimatePresence>
+              {error && (
+                <motion.p
+                  id="unlock-error"
+                  role="alert"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="flex items-center gap-2 text-sm font-medium text-status-critical"
+                >
+                  {error}
+                </motion.p>
+              )}
+            </AnimatePresence>
+          </form>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+// Grey bars of different lengths stand in for the code: nothing real to un-blur.
+const FAKE_LINE_WIDTHS = [62, 44, 81, 37, 70, 55, 88, 46];
+
+function LockedCode({ fix }: { fix: Fix }) {
+  const total = fix.lines ?? 6;
+  const shown = Math.max(3, Math.min(total, FAKE_LINE_WIDTHS.length));
+
+  function goToUnlock() {
+    document.getElementById("unlock")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setTimeout(() => document.getElementById("unlock-email")?.focus({ preventScroll: true }), 450);
+  }
+
+  return (
+    <div className="mt-4 overflow-hidden rounded-xl bg-code-bg shadow-[0_14px_40px_-18px_rgba(0,0,0,0.6)] ring-1 ring-white/10">
+      <div className="flex items-center gap-3 border-b border-white/10 bg-white/[0.04] px-4 py-2">
+        <span className="flex gap-1.5" aria-hidden="true">
+          <span className="size-2.5 rounded-full bg-[#ff5f57]" />
+          <span className="size-2.5 rounded-full bg-[#febc2e]" />
+          <span className="size-2.5 rounded-full bg-[#28c840]" />
+        </span>
+        <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#e3eaf2]">
+          <LockIcon className="size-3" /> Locked
+        </span>
+        <span className="text-[11px] text-[#8b9bb4]">
+          {total} {total === 1 ? "line" : "lines"}
+        </span>
+      </div>
+      <div className="relative">
+        <div className="flex flex-col gap-3 px-4 py-4 blur-[1.5px]" aria-hidden="true">
+          {FAKE_LINE_WIDTHS.slice(0, shown).map((width, i) => (
+            <div key={i} className="flex items-center gap-4">
+              <span className="w-3 text-right font-mono text-[0.8rem] text-[#5b6b82]">{i + 1}</span>
+              <span
+                className={`h-2.5 rounded-full ${i % 3 === 0 ? "bg-[#ff9e7a]/35" : i % 3 === 1 ? "bg-[#7DEBD0]/30" : "bg-white/20"}`}
+                style={{ width: `${width}%`, marginLeft: i % 4 === 1 || i % 4 === 2 ? "1.25rem" : 0 }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-code-bg/10 via-code-bg/50 to-code-bg/80">
+          <button
+            type="button"
+            onClick={goToUnlock}
+            className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <LockIcon className="size-4" /> Unlock with your email
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LockIcon({ className = "", open = false }: { className?: string; open?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d={open ? "M8 10.5V7.5a4 4 0 0 1 7.6-1.7" : "M8 10.5V7.5a4 4 0 0 1 8 0v3"} />
+    </svg>
+  );
+}
 /* ---------- editor-style code window ---------- */
 
 type Kind = "html" | "json" | "md" | "robots" | "text";
