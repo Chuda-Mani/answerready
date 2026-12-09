@@ -54,7 +54,7 @@ async def test_full_report():
     assert result["status"] == "done"
     assert result["url"] == "https://dental.example"
     assert result["pages_read"] == 2
-    assert result["scoring_version"] == "3"
+    assert result["scoring_version"] == "3.1"
     assert result["site_type"] == "business"  # Dentist schema: a business
     assert sum(i["points"] for i in result["issues"]) == 100 - result["score"]
     assert [c["key"] for c in result["categories"]] == [
@@ -68,7 +68,7 @@ async def test_full_report():
     assert result["business"]["name"] == "BrightSmile Dental"
     assert result["business"]["missing_fields"] == []
     assert result["answer_first"]["words_before_answer"] == 2
-    assert result["question_headings"] == ["Do you treat children?", "Do you accept walk-ins?"]
+    assert result["page_questions"] == ["Do you treat children?", "Do you accept walk-ins?"]
     assert result["llms_txt"]["status"] == "missing"
     gptbot = next(c for c in result["crawlers"] if c["bot"] == "GPTBot")
     assert (gptbot["group"], gptbot["allowed"]) == ("training", False)

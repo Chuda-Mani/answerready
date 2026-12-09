@@ -117,7 +117,7 @@ def test_dental_clinic_sample():
     }
     assert report.score == 79
     assert [(i.id, i.points) for i in report.issues] == [("faq", 10), ("questions", 6), ("llms", 5)]
-    assert report.question_headings == ["Do you accept walk-ins?", "Do you treat children?"]
+    assert report.page_questions == ["Do you accept walk-ins?", "Do you treat children?"]
 
 
 @pytest.mark.parametrize(
@@ -279,6 +279,54 @@ def test_grades():
 
 def test_report_carries_scoring_version_and_how_we_score_text():
     report = score(perfect_inputs())
-    assert report.version == SCORING_VERSION == "3"
+    assert report.version == SCORING_VERSION == "3.1"
     assert "not a ranking" in HOW_WE_SCORE["business"][0]
     assert "Profile details" in " ".join(HOW_WE_SCORE["personal"])
+
+
+# ---------- question coverage: FAQs that are not headings (v3.1) ----------
+
+ACCORDION_FAQ = """<html><head><title>Acme Plumbing | 24-hour Plumber in Pune</title></head><body>
+<h1>Acme Plumbing</h1><p>Acme Plumbing is a 24-hour plumber in Pune.</p>
+<h2>Frequently asked questions</h2>
+<details><summary>Do you work at night?</summary><p>Yes.</p></details>
+<details><summary>How much is a call-out?</summary><p>From ₹500.</p></details>
+<details><summary>Do you fix water heaters?</summary><p>Yes.</p></details>
+<dl><dt>Which areas do you cover?</dt><dd>All of Pune.</dd>
+<dt>Can I book online?</dt><dd>Yes.</dd></dl>
+</body></html>"""
+
+
+def test_accordion_and_faq_list_questions_count():
+    """Real sites often put FAQs in click-to-open accordions, not headings (the bug that
+    scored answerready.co's 21-question FAQ as about 1 question)."""
+    page = parse_html(ACCORDION_FAQ, URL)
+    report = compute_score(
+        [page], [StructuredDataReport(faq=THREE_FAQS, business=FULL_BUSINESS)], robots(), llms()
+    )
+    assert len(report.page_questions) == 5
+    assert not any(i.id == "questions" for i in report.issues)
+
+
+def test_faq_schema_questions_count_only_when_shown_on_the_page():
+    page = parse_html(
+        "<html><head><title>Acme Plumbing | Plumber in Pune</title></head><body>"
+        "<p>Acme Plumbing is a plumber in Pune.</p>"
+        "<div class='faq'><b>Do you work at night?</b> Yes, every night.</div></body></html>",
+        URL,
+    )
+    schema = StructuredDataReport(
+        faq=[
+            FaqItem("Do you work at night?", "Yes."),  # also on the page: counts
+            FaqItem("Is this question only in code?", "Yes."),  # hidden: doesn't count
+        ]
+    )
+    report = compute_score([page], [schema], robots(), llms())
+    assert report.page_questions == ["Do you work at night?"]
+
+
+def test_same_question_in_heading_and_schema_counts_once():
+    page = parse_html("<html><body><h2>Do you work at night?</h2><p>Yes.</p></body></html>", URL)
+    schema = StructuredDataReport(faq=[FaqItem("do you  work at night?", "Yes.")])
+    report = compute_score([page], [schema], robots(), llms())
+    assert report.page_questions == ["Do you work at night?"]

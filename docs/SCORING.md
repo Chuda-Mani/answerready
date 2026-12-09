@@ -1,6 +1,6 @@
 # How the AnswerReady score works
 
-**Scoring rules version 3** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3"`)
+**Scoring rules version 3.1** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.1"`)
 
 ## What the score means
 
@@ -155,7 +155,7 @@ Online businesses are not asked for an address or opening hours.
 
 | Check | Rule | Points | Severity if lost |
 |-------|------|--------|------------------|
-| **Question headings** | headings ending in "?", 2 points each, up to 5 | 10 | Medium |
+| **Questions on the pages** | questions a visitor can see, 2 points each, up to 5: headings ending in "?", click-to-open FAQ accordions (`<summary>`), FAQ lists (`<dt>`), and FAQ schema questions that are also shown on the page (questions hidden in code only don't count). The same question in two places counts once. | 10 | Medium |
 | **Good page titles** | 10 × share of pages whose title is present, not generic ("Home", "Contact Us"), 3+ words, at most 65 characters, and not repeated on another page | 10 | Medium |
 
 **Sections and titles** (personal site):
@@ -198,6 +198,7 @@ site are left exactly as they are).
 | 1 | 2026-12-07 | Crawlers split into search / training / user groups (from each company's docs). llms.txt 8 → 3 points, FAQ schema 12 → 17. Named "AI readiness score". |
 | 2 | 2026-12-07 | Added `noindex` check (5). Search bots weighted (Googlebot 5, others 2); training bots 5 → 2. "No broken schema" now needs at least one readable schema block. Online businesses not asked for address or hours. |
 | 3 | 2026-12-09 | **Two site types**: business and personal site / portfolio, detected by code, with Profile details and Sections replacing business details and question headings for personal sites, and first-person introductions counting as answer-first. Business sites: FAQ schema 17 → 10 (High, no longer Critical), llms.txt 3 → 5, readable schema 5 → 10. AI text made gender-neutral by code. |
+| 3.1 | 2026-12-09 | **Bug fix, same weights**: question coverage counted only headings, so FAQs in click-to-open accordions scored as if they had no questions (a real 21-question FAQ scored about 1). Now also counts accordion and FAQ-list questions, and FAQ schema questions shown on the page. |
 
 When the rules change: bump `SCORING_VERSION`, add a row here, and mention it in client reports
 so a rule change is never mistaken for the site getting worse.

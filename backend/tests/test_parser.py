@@ -153,3 +153,17 @@ def test_empty_and_broken_html():
     assert broken.title == "Hi"
     assert broken.headings[0].level == 1
     assert broken.internal_links == ["https://brightsmile-dental.example/x"]
+
+
+def test_faq_questions_from_accordions_and_faq_lists():
+    html = (
+        "<html><body>"
+        "<details><summary> Do you   deliver? </summary><p>Yes.</p></details>"
+        "<details><summary>Read more</summary><p>Not a question.</p></details>"
+        "<dl><dt>Are you open on Sundays?</dt><dd>No.</dd><dt>Price</dt><dd>₹99</dd></dl>"
+        "<nav><details><summary>Menu question?</summary></details></nav>"
+        "</body></html>"
+    )
+    page = parse_html(html, "https://site.example/")
+    # Tidied, only questions, and never from menus.
+    assert page.faq_questions == ["Do you deliver?", "Are you open on Sundays?"]

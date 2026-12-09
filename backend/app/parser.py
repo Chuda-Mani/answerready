@@ -26,6 +26,10 @@ NON_PAGE_EXTENSIONS = (
 )  # fmt: skip
 # Tags that hold one "block" of reading text: a heading, a paragraph, a list item...
 BLOCK_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "blockquote", "dt", "dd", "td"]
+# Where FAQ questions sit when they are not headings: click-to-open accordions
+# (<details><summary>Question?</summary>...) and FAQ lists (<dl><dt>Question?</dt><dd>...).
+FAQ_QUESTION_TAGS = ["summary", "dt"]
+MAX_QUESTION_WORDS = 30  # longer than this is a paragraph that happens to end in "?"
 
 
 @dataclass
@@ -42,6 +46,7 @@ class ParsedPage:
     meta_robots: str = ""  # e.g. "noindex, nofollow"; empty if the page has none
     lang: str = ""  # e.g. "en"
     headings: list[Heading] = field(default_factory=list)
+    faq_questions: list[str] = field(default_factory=list)  # accordion / FAQ-list questions
     text: str = ""  # visible main text, whitespace tidied
     blocks: list[str] = field(default_factory=list)  # headings and paragraphs, in reading order
     internal_links: list[str] = field(default_factory=list)
@@ -87,6 +92,7 @@ def parse_html(html: str, url: str) -> ParsedPage:
         for h in soup.find_all(["h1", "h2", "h3", "h4", "h5", "h6"])
         if clean_text(h.get_text(" "))
     ]
+    page.faq_questions = _faq_questions(soup)
     page.text = clean_text(soup.get_text(" "))
     page.blocks = _text_blocks(soup) or ([page.text] if page.text else [])
     return page
@@ -103,6 +109,16 @@ def _text_blocks(soup: BeautifulSoup) -> list[str]:
         if text:
             blocks.append(text)
     return blocks
+
+
+def _faq_questions(soup: BeautifulSoup) -> list[str]:
+    """Visible questions that are not headings: accordion titles and FAQ-list terms."""
+    questions = []
+    for tag in soup.find_all(FAQ_QUESTION_TAGS):
+        text = clean_text(tag.get_text(" "))
+        if text.endswith("?") and len(text.split()) <= MAX_QUESTION_WORDS:
+            questions.append(text)
+    return questions
 
 
 def _meta_content(soup: BeautifulSoup, name: str) -> str:

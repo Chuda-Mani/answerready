@@ -203,7 +203,7 @@ async def run_audit(
             "is_answer_first": report.answer_first.is_answer_first,
         },
         "titles": [asdict(t) for t in report.titles.pages],
-        "question_headings": report.question_headings,
+        "page_questions": report.page_questions,
         "questions": questions,
         "fixes": [asdict(fix) for fix in fixes],
         "ai_fixes_status": ai_fixes_status,  # "done", "skipped" (no AI) or "unavailable"

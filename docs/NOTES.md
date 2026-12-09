@@ -609,3 +609,10 @@ Git (from the main `answerready` folder):
 - **Bug caught in live AI output:** questions said "Is he available…" even though the prompt forbids guessing
   pronouns. Lesson: rules in prompts aren't enough; enforce in code. `app/ai/pronouns.py` rewrites he/she/his/her
   to the neutral form in AI questions and fixes (never in quotes copied from the site). 402 backend tests.
+- **Scoring v3.1 (bug fix, same weights).** A competitor-style site with a 21-question FAQ got "Few questions are
+  answered" (3/20): question coverage only counted `<h2>…?</h2>` headings, and its FAQ used click-to-open
+  accordions (`<details><summary>`). Now the page reader also collects accordion (`<summary>`) and FAQ-list
+  (`<dt>`) questions (`ParsedPage.faq_questions`), and FAQ schema questions count when the same text is shown on
+  the page (hidden-in-code questions don't). Duplicates count once. Report key renamed `question_headings` →
+  `page_questions`. That site: coverage 3 → 13, score 55 → 65. Lesson: test checks on real modern sites, not only
+  hand-written fixtures. 406 backend tests.

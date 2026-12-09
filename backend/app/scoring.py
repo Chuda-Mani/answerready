@@ -6,7 +6,7 @@ tool: no AI company publishes how it picks sources. Plain rules, no AI: the same
 always gets the same score. There is no official standard for this; the weights below are
 our own judgment, written down so anyone can check them (full list: docs/SCORING.md).
 
-Scoring rules version 3. Two site types (see app/checks/profile.py), five areas each:
+Scoring rules version 3.1. Two site types (see app/checks/profile.py), five areas each:
 
     Business site                           Personal site / portfolio
     Crawler access     20 (same for both)    search bots 13 (Googlebot 5), not noindex 5,
@@ -18,8 +18,11 @@ Scoring rules version 3. Two site types (see app/checks/profile.py), five areas 
                           first direct answer
     Details            15 business details    profile details: profile links 5, a way to
                           (schema)             contact you 5, Person schema details 5
-    Coverage           20 question headings   key sections (about, work, experience,
-                          10 + page titles 10  skills, contact) 10 + page titles 10
+    Coverage           20 questions on the    key sections (about, work, experience,
+                          pages 10 (headings,  skills, contact) 10 + page titles 10
+                          FAQ accordions, FAQ
+                          schema shown on the
+                          page) + titles 10
 
 Promise: every lost point belongs to exactly one issue, so the issues' "+points"
 always add up to 100 minus the score.
@@ -41,7 +44,7 @@ from app.checks.schema import BusinessInfo, PersonInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
 
-SCORING_VERSION = "3"
+SCORING_VERSION = "3.1"
 
 _COMMON_START = [
     "This is an AI readiness score: how easy your site makes it for AI tools to read, "
@@ -140,7 +143,7 @@ class ScoreReport:
     issues: list[Issue]
     answer_first: AnswerFirstReport
     titles: TitleReport
-    question_headings: list[str] = field(default_factory=list)
+    page_questions: list[str] = field(default_factory=list)  # questions visible on the pages
     site_type: str = BUSINESS
     profile: ProfileReport | None = None
     version: str = SCORING_VERSION
@@ -258,7 +261,7 @@ def compute_score(
         lose(15 - details_pts, lambda: _business_issue(business))
 
     # ----- 5. Coverage (20) -----
-    questions = _question_headings(pages)
+    questions = _page_questions(pages, schemas)
     if personal:
         coverage_main = 2 * len(profile.sections_found)
         lose(10 - coverage_main, lambda: _sections_issue(profile))
@@ -286,7 +289,7 @@ def compute_score(
         issues=issues,
         answer_first=answer,
         titles=titles,
-        question_headings=questions,
+        page_questions=questions,
         site_type=PERSONAL if personal else BUSINESS,
         profile=profile,
     )
@@ -327,14 +330,35 @@ def _person_completeness(person: PersonInfo) -> int:
     return bool(person.name) + sum(bool(getattr(person, f)) for f in PERSON_FIELD_POINTS)
 
 
-def _question_headings(pages: list[ParsedPage]) -> list[str]:
-    """Unique headings phrased as questions, across all pages."""
+def _page_questions(pages: list[ParsedPage], schemas: list[StructuredDataReport]) -> list[str]:
+    """Unique questions a visitor can see on the pages, wherever the site puts them:
+    headings ("<h2>Do you open on Sundays?</h2>"), click-to-open FAQ accordions and FAQ
+    lists, and FAQ schema questions. A schema question only counts when its text is also
+    on a page: questions hidden in code alone answer nobody (Google's FAQ rules say the
+    same). The same question in two places counts once."""
     seen: dict[str, str] = {}
+
+    def add(text: str) -> None:
+        seen.setdefault(_question_key(text), text)
+
     for page in pages:
         for heading in page.headings:
             if heading.text.endswith("?"):
-                seen.setdefault(heading.text.lower(), heading.text)
+                add(heading.text)
+        for question in page.faq_questions:
+            add(question)
+    visible_text = " ".join(_question_key(page.text) for page in pages)
+    for schema in schemas:
+        for item in schema.faq:
+            key = _question_key(item.question)
+            if key.endswith("?") and key in visible_text:
+                add(item.question.strip())
     return list(seen.values())
+
+
+def _question_key(text: str) -> str:
+    """Lowercase, single spaces: so "Do you  deliver?" and "do you deliver?" match."""
+    return re.sub(r"\s+", " ", text).strip().lower()
 
 
 def _join(items: list[str]) -> str:
@@ -505,8 +529,9 @@ def _questions_issue(found: int) -> Issue:
         "questions",
         "medium",
         "Few questions are answered on your pages",
-        f"Your pages answer {found} question(s) as headings. AI tools look for clear "
-        "question-and-answer sections, such as an FAQ with 5 or more questions.",
+        f"We found {found} clear question(s) on your pages (as headings or FAQ items). "
+        "AI tools look for clear question-and-answer sections, such as an FAQ with 5 or "
+        "more questions.",
         0,
     )
 
