@@ -279,7 +279,7 @@ def test_grades():
 
 def test_report_carries_scoring_version_and_how_we_score_text():
     report = score(perfect_inputs())
-    assert report.version == SCORING_VERSION == "3.1"
+    assert report.version == SCORING_VERSION == "3.2"
     assert "not a ranking" in HOW_WE_SCORE["business"][0]
     assert "Profile details" in " ".join(HOW_WE_SCORE["personal"])
 

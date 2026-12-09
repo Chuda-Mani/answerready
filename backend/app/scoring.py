@@ -6,7 +6,7 @@ tool: no AI company publishes how it picks sources. Plain rules, no AI: the same
 always gets the same score. There is no official standard for this; the weights below are
 our own judgment, written down so anyone can check them (full list: docs/SCORING.md).
 
-Scoring rules version 3.1. Two site types (see app/checks/profile.py), five areas each:
+Scoring rules version 3.2. Two site types (see app/checks/profile.py), five areas each:
 
     Business site                           Personal site / portfolio
     Crawler access     20 (same for both)    search bots 13 (Googlebot 5), not noindex 5,
@@ -44,7 +44,7 @@ from app.checks.schema import BusinessInfo, PersonInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
 
-SCORING_VERSION = "3.1"
+SCORING_VERSION = "3.2"
 
 _COMMON_START = [
     "This is an AI readiness score: how easy your site makes it for AI tools to read, "
@@ -528,7 +528,7 @@ def _questions_issue(found: int) -> Issue:
     return Issue(
         "questions",
         "medium",
-        "Few questions are answered on your pages",
+        "Not enough question-and-answer sections",
         f"We found {found} clear question(s) on your pages (as headings or FAQ items). "
         "AI tools look for clear question-and-answer sections, such as an FAQ with 5 or "
         "more questions.",

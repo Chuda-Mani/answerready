@@ -616,3 +616,9 @@ Git (from the main `answerready` folder):
   the page (hidden-in-code questions don't). Duplicates count once. Report key renamed `question_headings` →
   `page_questions`. That site: coverage 3 → 13, score 55 → 65. Lesson: test checks on real modern sites, not only
   hand-written fixtures. 406 backend tests.
+- **Scoring v3.2 (bug fix, same weights).** Same site scored 0/20 on answer-first: "Answer Ready makes sure the
+  answer mentions you" wasn't recognised because the check only knew a few verbs (offers, provides, helps...). Added
+  everyday "does" verbs (`DOES_VERBS`: makes, builds, fixes, teaches...); the business name must still come first,
+  so python.org still picks "Python is a programming language..." and not a random sentence. Issue renamed "Not
+  enough question-and-answer sections" (it read like a contradiction of the "Questions answered 5/8" tile). That
+  site: 55 → 85 across v3.1 + v3.2. 412 backend tests.

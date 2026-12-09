@@ -1,6 +1,6 @@
 # How the AnswerReady score works
 
-**Scoring rules version 3.1** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.1"`)
+**Scoring rules version 3.2** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.2"`)
 
 ## What the score means
 
@@ -122,7 +122,9 @@ We count the words a visitor reads before the first **direct answer** sentence.
 A **direct answer** is a 5–50 word statement (not a question):
 
 - Business site: phrases like "*is a / is an / is one of*", "*we offer / we provide / we help*",
-  "*offers / provides / specializes*", and the business's name (from schema, title or domain) must
+  "*offers / provides / specializes*", or an everyday "does" verb after the name ("*makes /
+  builds / fixes / teaches / ...*", full list `DOES_VERBS` in `app/checks/answer_first.py`),
+  and the business's name (from schema, title or domain) must
   come first, or the sentence starts with "We" / "Our".
   Example: "BrightSmile Dental is a family dental clinic in Vijayawada."
 - Personal site: the same, **and** a first-person introduction counts:
@@ -199,6 +201,7 @@ site are left exactly as they are).
 | 2 | 2026-12-07 | Added `noindex` check (5). Search bots weighted (Googlebot 5, others 2); training bots 5 → 2. "No broken schema" now needs at least one readable schema block. Online businesses not asked for address or hours. |
 | 3 | 2026-12-09 | **Two site types**: business and personal site / portfolio, detected by code, with Profile details and Sections replacing business details and question headings for personal sites, and first-person introductions counting as answer-first. Business sites: FAQ schema 17 → 10 (High, no longer Critical), llms.txt 3 → 5, readable schema 5 → 10. AI text made gender-neutral by code. |
 | 3.1 | 2026-12-09 | **Bug fix, same weights**: question coverage counted only headings, so FAQs in click-to-open accordions scored as if they had no questions (a real 21-question FAQ scored about 1). Now also counts accordion and FAQ-list questions, and FAQ schema questions shown on the page. |
+| 3.2 | 2026-12-09 | **Bug fix, same weights**: answer-first only knew a few verbs (offers, provides, helps...), so "Answer Ready makes sure the answer mentions you" or "Acme Plumbing fixes leaks" didn't count. Added everyday verbs (makes, builds, fixes, teaches...); the business name must still come first. Issue "Few questions are answered on your pages" renamed "Not enough question-and-answer sections" so it isn't confused with the AI questions count. |
 
 When the rules change: bump `SCORING_VERSION`, add a row here, and mention it in client reports
 so a rule change is never mistaken for the site getting worse.

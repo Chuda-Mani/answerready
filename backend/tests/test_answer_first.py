@@ -138,3 +138,36 @@ def test_without_names_any_direct_answer_counts():
 def test_text_without_paragraph_tags_still_works():
     page = page_from_html("<div>Acme Plumbing is a 24-hour plumber in Pune.</div>")
     assert check_answer_first(page).words_before_answer == 0
+
+
+# ---------- everyday "does" verbs (scoring v3.2) ----------
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Answer Ready makes sure the answer mentions you.",
+        "Acme Plumbing fixes leaks across Pune within an hour.",
+        "Sunrise Bakery bakes fresh bread every morning.",
+        "Code Club teaches children to build apps.",
+    ],
+)
+def test_everyday_verbs_after_the_name_count(sentence):
+    names = ["answer", "acme", "sunrise", "code"]
+    assert is_direct_answer(sentence)
+    assert is_about_business(sentence, names)
+
+
+def test_everyday_verb_without_the_name_first_does_not_count():
+    # "makes" appears, but the sentence isn't about the business.
+    assert not is_about_business("Good coffee makes every morning better.", ["sunrise"])
+
+
+def test_answer_found_on_a_page_using_an_everyday_verb():
+    page = page_from_html(
+        "<h1>AI search SEO for small businesses</h1>"
+        "<p>Answer Ready makes sure the answer mentions you.</p>"
+    )
+    report = check_answer_first(page, ["answer"])
+    assert report.answer_sentence == "Answer Ready makes sure the answer mentions you."
+    assert report.is_answer_first

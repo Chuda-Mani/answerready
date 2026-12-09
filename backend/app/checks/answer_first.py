@@ -38,12 +38,23 @@ GOOD_MAX_WORDS_BEFORE = 60  # an answer within the first ~60 words counts as ans
 MIN_ANSWER_WORDS = 5
 MAX_ANSWER_WORDS = 50
 
+# Everyday verbs for "what a business does": "Acme Plumbing fixes leaks", "Answer Ready
+# makes sure ...". Only counts when the business name comes first (is_about_business), so
+# a random sentence using one of these words isn't mistaken for the site's answer.
+DOES_VERBS = {
+    "offers", "provides", "specialises", "specializes", "serves", "helps", "sells",
+    "delivers", "makes", "builds", "creates", "designs", "develops", "gives", "gets",
+    "turns", "runs", "repairs", "fixes", "installs", "teaches", "trains", "connects",
+    "manages", "handles", "supports", "brings", "lets", "protects", "tracks", "measures",
+    "ensures", "cleans", "cooks", "bakes", "treats", "cares", "plans", "organises",
+    "organizes", "writes", "produces", "supplies", "rents", "hosts", "finds", "checks",
+}  # fmt: skip
 # Phrases that usually mean "this sentence says what the business is or does".
 DIRECT_ANSWER = re.compile(
     r"\b(is|are) (a|an|the|one of)\b"
     r"|\b(we|our team|our clinic|our company) (offer|provide|help|specialise|specialize"
     r"|make|sell|serve|build|design|deliver|are)\b"
-    r"|\b(offers|provides|specialises|specializes|serves|helps|sells|delivers)\b",
+    r"|\b(" + "|".join(sorted(DOES_VERBS)) + r")\b",
     re.IGNORECASE,
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
