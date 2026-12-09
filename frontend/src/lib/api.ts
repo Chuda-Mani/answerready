@@ -1,5 +1,5 @@
 /**
- * Talking to the AnswerReady backend (FastAPI).
+ * Talking to the ReadMySite backend (FastAPI).
  *
  * The backend address comes from NEXT_PUBLIC_API_URL (see frontend/.env.example).
  * "NEXT_PUBLIC_" means it is visible in the browser, so never put a secret in it.
@@ -141,7 +141,7 @@ export class ApiError extends Error {
   }
 }
 
-const OFFLINE_MESSAGE = "We couldn't reach AnswerReady just now. Please try again in a moment.";
+const OFFLINE_MESSAGE = "We couldn't reach ReadMySite just now. Please try again in a moment.";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;

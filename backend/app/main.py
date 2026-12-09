@@ -24,7 +24,7 @@ from app.leads import BadEmail, clean_email
 from app.limits import LimitReached, check_allowed, is_local, visitor_hash, visitor_ip
 
 app = FastAPI(
-    title="AnswerReady API",
+    title="ReadMySite API",
     version="0.1.0",
     description="Checks how ready a website is for AI answer engines.",
 )

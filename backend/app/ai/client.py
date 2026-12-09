@@ -135,7 +135,7 @@ class AIClient:
         if provider.api_key:
             headers["Authorization"] = f"Bearer {provider.api_key}"
         if provider.name == "openrouter":
-            headers["X-Title"] = "AnswerReady"
+            headers["X-Title"] = "ReadMySite"
         body = {
             "model": provider.model,
             "messages": messages,

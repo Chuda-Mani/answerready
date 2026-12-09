@@ -1,4 +1,4 @@
-# AnswerReady
+# ReadMySite
 
 Personal project of Chuda Mani Kakarla. An AEO (Answer Engine Optimization) agent: the user pastes a website URL and gets an AI visibility score, the issues, the questions people ask AI about that business, and ready-to-paste fixes.
 
@@ -6,9 +6,9 @@ The clickable design prototype is `docs/prototype.html` (open it in a browser; t
 
 ## Brand
 
-- Name **AnswerReady**, brand line **"Be the answer."** (aspirational, never a promise of rankings).
+- Name **ReadMySite** (domain `readmysite.in`; renamed from "AnswerReady" on 2026-12-09 because answerready.co is an agency selling the same service). Wordmark "Read" + "**MySite**" in orange. Brand line **"Be the answer."** (aspirational, never a promise of rankings); description line "See your site the way AI reads it." The repo folder, GitHub repo and Render service keep the old `answerready` names (internal only).
 - Logo and mascot are one character: a friendly robot whose head is a speech bubble, dark screen face with mint eyes and a smile, antenna ending in a spark. Full version with antenna; simple version (no antenna) for tiny sizes. Source: `frontend/src/components/Logo.tsx`.
-- Colours: AnswerReady orange (`#C8431A` light / `#FF7A4A` dark, gradient `#FF8A57`→`#D2461B`), mint `#7DEBD0` as the second colour. Light and dark mode everywhere.
+- Colours: ReadMySite orange (`#C8431A` light / `#FF7A4A` dark, gradient `#FF8A57`→`#D2461B`), mint `#7DEBD0` as the second colour. Light and dark mode everywhere.
 
 ## Hard rules
 

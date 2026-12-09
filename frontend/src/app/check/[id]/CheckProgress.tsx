@@ -10,7 +10,7 @@ import { ScanningRobot } from "@/components/ScanningRobot";
 import { ApiError, getAudit, type Job, type JobStep } from "@/lib/api";
 
 const POLL_EVERY_MS = 1000;
-const MAX_NETWORK_FAILURES = 5; // then show "can't reach AnswerReady"
+const MAX_NETWORK_FAILURES = 5; // then show "can't reach ReadMySite"
 const TIP_EVERY_MS = 4500;
 
 const TIPS = [
@@ -55,7 +55,7 @@ export function CheckProgress() {
         if (failures >= MAX_NETWORK_FAILURES) {
           setProblem({
             kind: "offline",
-            message: error instanceof Error ? error.message : "We couldn't reach AnswerReady.",
+            message: error instanceof Error ? error.message : "We couldn't reach ReadMySite.",
           });
           return;
         }

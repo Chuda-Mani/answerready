@@ -1,7 +1,7 @@
 """Site crawler: reads the homepage, then up to MAX_EXTRA_PAGES internal pages.
 
 Rules:
-- We respect robots.txt for our own bot (AnswerReadyBot). If it forbids the homepage,
+- We respect robots.txt for our own bot (ReadMySiteBot). If it forbids the homepage,
   we stop and report that instead of reading the site.
 - If the site blocks us (401/403/429, or a "verify you are human" page), we stop and say
   so honestly. We never turn "we couldn't read it" into "your site is missing things".
@@ -23,7 +23,7 @@ from app.checks.robots import RobotsReport, is_allowed
 from app.fetcher import FetchError, FetchResult, Resolver, fetch_url, make_client, resolve_host
 from app.parser import ParsedPage, parse_html, same_site
 
-OUR_BOT = "AnswerReadyBot"
+OUR_BOT = "ReadMySiteBot"
 MAX_EXTRA_PAGES = 15
 CONCURRENCY = 5
 CRAWL_TIME_LIMIT = 45.0  # seconds for all extra pages together

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The AnswerReady robot in 3D (Three.js via React Three Fiber), built only from simple
+ * The ReadMySite robot in 3D (Three.js via React Three Fiber), built only from simple
  * shapes in code so it matches the logo and needs no model file. Designed to be cute:
  *
  *   squishy rounded speech-bubble head · soft matte "toy" finish · dark screen face with

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Two charts made for AnswerReady:
+ * Two charts made for ReadMySite:
  *
  * PointsGrid ("Your 100 points"): 100 squares, one per point. Earned points are filled teal;
  * missing points are hollow, grouped by issue. Hover/focus an issue and its squares light up

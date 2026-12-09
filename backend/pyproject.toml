@@ -1,7 +1,7 @@
 [project]
-name = "answerready-backend"
+name = "readmysite-backend"
 version = "0.1.0"
-description = "AnswerReady backend: website audits for AI answer engines (AEO)."
+description = "ReadMySite backend: website audits for AI answer engines (AEO)."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",

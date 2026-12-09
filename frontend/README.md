@@ -1,4 +1,4 @@
-# AnswerReady frontend
+# ReadMySite frontend
 
 Next.js 16 (App Router) + Tailwind CSS 4. Light and dark mode via next-themes.
 

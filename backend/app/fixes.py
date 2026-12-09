@@ -104,7 +104,7 @@ def robots_fix(robots: RobotsReport, site_url: str) -> Fix | None:
 
     lines = []
     if blocked_search:
-        lines.append("# Let AI search tools read the site (added by AnswerReady)")
+        lines.append("# Let AI search tools read the site (added by ReadMySite)")
         for bot in blocked_search:
             lines += [f"User-agent: {bot}", "Allow: /", ""]
     if blocked_training:

@@ -7,7 +7,7 @@ import { logoSvgString } from "@/components/Logo";
 /**
  * Shareable score card: a 1200x630 image (the size LinkedIn/WhatsApp previews use),
  * drawn in the browser on a <canvas>. Always the dark brand look, in light or dark mode,
- * so shared cards look the same everywhere. Every shared score advertises AnswerReady.
+ * so shared cards look the same everywhere. Every shared score advertises ReadMySite.
  */
 
 const WIDTH = 1200;
@@ -84,10 +84,10 @@ export async function drawScoreCard(host: string, score: number, grade: string):
   ctx.textBaseline = "alphabetic";
   ctx.font = `800 44px ${display}`;
   ctx.fillStyle = "#e5ebf2";
-  ctx.fillText("Answer", 220, 145);
-  const answerWidth = ctx.measureText("Answer").width;
+  ctx.fillText("Read", 220, 145);
+  const readWidth = ctx.measureText("Read").width;
   ctx.fillStyle = "#ff7a4a";
-  ctx.fillText("Ready", 220 + answerWidth, 145);
+  ctx.fillText("MySite", 220 + readWidth, 145);
 
   // Website and label
   ctx.fillStyle = "#93a0b3";
@@ -119,7 +119,7 @@ export async function drawScoreCard(host: string, score: number, grade: string):
   const lineWidth = ctx.measureText("Be the answer.").width;
   ctx.fillStyle = "#93a0b3";
   ctx.font = `500 26px ${sans}`;
-  ctx.fillText("Check your website free at AnswerReady", 80 + lineWidth + 24, 555);
+  ctx.fillText("Check your website free at readmysite.in", 80 + lineWidth + 24, 555);
 
   // Score ring
   const cx = 960;
@@ -160,7 +160,7 @@ export function ShareCard({ host, score, grade }: { host: string; score: number;
       setImage(canvas.toDataURL("image/png"));
       canvas.toBlob((blob) => {
         if (!blob || cancelled) return;
-        const png = new File([blob], `answerready-${host}.png`, { type: "image/png" });
+        const png = new File([blob], `readmysite-${host}.png`, { type: "image/png" });
         setFile(png);
         setCanShareFiles(Boolean(navigator.canShare?.({ files: [png] })));
       }, "image/png");
@@ -170,7 +170,7 @@ export function ShareCard({ host, score, grade }: { host: string; score: number;
     };
   }, [host, score, grade]);
 
-  const shareText = `My website ${host} scored ${score}/100 for AI readiness on AnswerReady. Check yours:`;
+  const shareText = `My website ${host} scored ${score}/100 for AI readiness on ReadMySite. Check yours:`;
 
   async function copyLink() {
     try {
@@ -212,7 +212,7 @@ export function ShareCard({ host, score, grade }: { host: string; score: number;
         <div className="flex flex-wrap gap-2">
           <a
             href={image ?? undefined}
-            download={`answerready-${host}.png`}
+            download={`readmysite-${host}.png`}
             aria-disabled={!image}
             className="rounded-xl bg-accent px-4 py-2 text-sm font-semibold text-on-accent transition hover:bg-accent-strong aria-disabled:pointer-events-none aria-disabled:opacity-60"
           >

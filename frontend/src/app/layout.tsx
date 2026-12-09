@@ -18,7 +18,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AnswerReady: Be the answer. Free AI visibility check",
+  title: "ReadMySite: Free AI visibility check. See your site the way AI reads it",
   description:
     "Free AI visibility check. See whether ChatGPT, Perplexity and Google's AI Overviews can find and quote your website, and get the fixes written for you.",
 };

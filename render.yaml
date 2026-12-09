@@ -1,4 +1,4 @@
-# Render Blueprint: how Render builds and runs the AnswerReady backend.
+# Render Blueprint: how Render builds and runs the ReadMySite backend.
 # Render dashboard -> New -> Blueprint -> pick this repo. Values marked "sync: false" are
 # secrets: Render asks for them once in its dashboard; they are never stored in this file.
 services:

@@ -1,6 +1,6 @@
 """Safe downloader for website addresses typed in by users.
 
-Anyone can type any address into AnswerReady, and our server then goes and
+Anyone can type any address into ReadMySite, and our server then goes and
 fetches it. So this module is careful:
 
 - only http/https, only on the normal ports (80 and 443)
@@ -28,7 +28,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
-USER_AGENT = "AnswerReadyBot/0.1 (+https://github.com/Chuda-Mani/answerready)"
+USER_AGENT = "ReadMySiteBot/0.1 (+https://github.com/Chuda-Mani/answerready)"
 MAX_REDIRECTS = 5
 MAX_BYTES = 2_000_000  # about 2 MB, far more than any normal web page
 CONNECT_TIMEOUT = 5.0  # seconds to open the connection

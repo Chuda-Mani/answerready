@@ -1,4 +1,4 @@
--- AnswerReady database tables (Supabase Postgres).
+-- ReadMySite database tables (Supabase Postgres).
 -- Run once: Supabase dashboard -> SQL Editor -> New query -> paste all of this -> Run.
 -- Safe to run again: it only creates what is missing.
 --

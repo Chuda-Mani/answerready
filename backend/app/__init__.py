@@ -1,1 +1,1 @@
-"""AnswerReady backend package."""
+"""ReadMySite backend package."""

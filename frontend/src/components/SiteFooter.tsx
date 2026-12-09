@@ -7,7 +7,7 @@ export function SiteFooter() {
         <span className="inline-flex items-center gap-2">
           <LogoMark size={20} variant="simple" />
           <span>
-            AnswerReady · <span className="font-semibold text-ink">Be the answer.</span>
+            ReadMySite · <span className="font-semibold text-ink">Be the answer.</span>
           </span>
         </span>
         <span>Scores measure readiness for AI tools, not rankings.</span>

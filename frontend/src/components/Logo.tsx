@@ -1,12 +1,12 @@
 import { useId } from "react";
 
 /**
- * The AnswerReady logo: a friendly robot whose head is a speech bubble.
+ * The ReadMySite logo: a friendly robot whose head is a speech bubble.
  *
  * - speech-bubble head with a tail: the "answer"
  * - dark screen face with mint eyes and a smile: the friendly AI helper
  * - antenna ending in a spark: the AI touch
- * - AnswerReady orange; mint (#7DEBD0) is the second brand colour
+ * - ReadMySite orange; mint (#7DEBD0) is the second brand colour
  *
  * Two versions:
  * - full   (default): with antenna, for the header, hero and the 3D mascot
@@ -83,7 +83,7 @@ export function Logo({ size = 34 }: { size?: number }) {
     <span className="inline-flex items-center gap-2">
       <LogoMark size={size} />
       <span className="font-display text-[1.2rem] font-extrabold tracking-tight text-ink">
-        Answer<span className="text-accent">Ready</span>
+        Read<span className="text-accent">MySite</span>
       </span>
     </span>
   );

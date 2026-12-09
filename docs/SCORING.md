@@ -1,4 +1,4 @@
-# How the AnswerReady score works
+# How the ReadMySite score works
 
 **Scoring rules version 3.2** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.2"`)
 

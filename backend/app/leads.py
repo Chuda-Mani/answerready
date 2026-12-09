@@ -11,8 +11,8 @@ from __future__ import annotations
 import re
 
 CONSENT_TEXT = (
-    "I agree that AnswerReady may email me about my report and send AI-visibility tips. "
-    'AnswerReady never sells my email, and I can reply "stop" anytime to unsubscribe.'
+    "I agree that ReadMySite may email me about my report and send AI-visibility tips. "
+    'ReadMySite never sells my email, and I can reply "stop" anytime to unsubscribe.'
 )
 
 MAX_EMAIL_LENGTH = 254  # the internet standard's limit for an address

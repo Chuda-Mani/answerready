@@ -3,7 +3,7 @@
 /* Dark mode is switched by a "dark" class on <html> (set by next-themes). */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ---------- Design tokens: the AnswerReady colours (from docs/prototype.html) ---------- */
+/* ---------- Design tokens: the ReadMySite colours (from docs/prototype.html) ---------- */
 :root {
   --bg: #f6f7f9;
   --panel: #ffffff;

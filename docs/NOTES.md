@@ -622,3 +622,11 @@ Git (from the main `answerready` folder):
   so python.org still picks "Python is a programming language..." and not a random sentence. Issue renamed "Not
   enough question-and-answer sections" (it read like a contradiction of the "Questions answered 5/8" tile). That
   site: 55 → 85 across v3.1 + v3.2. 412 backend tests.
+- **Renamed AnswerReady → ReadMySite (domain `readmysite.in`, Dynadot, ₹630/yr flat).** answerready.co turned out
+  to be a Melbourne agency selling the same AI-search service, so the old name would have sent people (and AI
+  tools) to them. Checked ~100 names against the official registries (Verisign RDAP for .com, NIXI whois for .in)
+  and web searches for clashes. Robot mascot and colours unchanged; wordmark "Read" + orange "MySite"; page title
+  "ReadMySite: Free AI visibility check. See your site the way AI reads it"; crawler is now `ReadMySiteBot`; share
+  card says "Check your website free at readmysite.in"; consent text uses the new name. Repo folder, GitHub repo,
+  Render service and history notes keep the old name. Lesson: check the name for same-market businesses *before*
+  building a brand on it.
