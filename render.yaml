@@ -33,5 +33,10 @@ services:
         value: "3"
       - key: VISITOR_HASH_SECRET
         generateValue: true    # Render creates a long random secret; nobody needs to see it
+      # Measured on Render (Dec 2026): visitor -> Cloudflare -> 2 Render layers. Cloudflare sets
+      # CF-Connecting-IP to the visitor's address and refuses requests that try to fake it, so
+      # it is the source we trust. Fallback: the visitor is 3rd from the end of X-Forwarded-For.
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
       - key: TRUSTED_PROXY_HOPS
-        value: "1"             # Render's proxy adds the visitor's address at the end
+        value: "3"

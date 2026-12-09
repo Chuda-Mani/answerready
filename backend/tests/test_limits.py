@@ -245,3 +245,12 @@ def test_never_falls_back_to_something_a_visitor_could_fake():
         UNKNOWN_VISITOR
     )
     assert is_local(UNKNOWN_VISITOR) is False
+
+
+def test_behind_a_proxy_nobody_counts_as_local():
+    # On the host every request arrives through a local relay (connection 127.0.0.1).
+    settings = Settings(client_ip_header="cf-connecting-ip", visitor_hash_secret="s")
+    client = client_with(JobStore(), settings=settings, host="127.0.0.1")
+    for _ in range(3):
+        assert check(client).status_code == 202
+    assert check(client).status_code == 429

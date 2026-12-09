@@ -107,7 +107,10 @@ async def start_audit(
             http_request.headers.get("x-real-ip"),
             ip,
         )
-    if not is_local(ip):  # never limit the developer's own computer
+    # Never limit the developer's own computer, but only when there's no proxy in front: on
+    # the host, every request reaches the app through a local relay and looks "local".
+    behind_proxy = settings.trusted_proxy_hops > 0 or bool(settings.client_ip_header)
+    if behind_proxy or not is_local(ip):
         try:
             check_allowed(await store.recent_starts(visitor), settings.free_checks_per_day)
         except LimitReached as exc:
