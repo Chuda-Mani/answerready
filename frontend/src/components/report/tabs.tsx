@@ -56,7 +56,7 @@ const QUESTION_LABEL = {
   not_answered: { label: "Not answered", status: "critical" as const },
 };
 
-export function QuestionsTab({ section }: { section?: QuestionsSection }) {
+export function QuestionsTab({ section, personal = false }: { section?: QuestionsSection; personal?: boolean }) {
   if (!section || section.status !== "done" || !section.questions || !section.counts) {
     return <EmptyNote>{section?.message ?? "Questions weren't checked this time."}</EmptyNote>;
   }
@@ -65,7 +65,13 @@ export function QuestionsTab({ section }: { section?: QuestionsSection }) {
     <div className="flex flex-col gap-6">
       <Card
         title="Does your site answer what people ask AI?"
-        subtitle={where ? `Questions people ask about a ${where}` : "Questions people ask about a business like yours"}
+        subtitle={
+          personal
+            ? "Questions recruiters and clients ask AI about you"
+            : where
+              ? `Questions people ask about a ${where}`
+              : "Questions people ask about a business like yours"
+        }
       >
         <QuestionsBar counts={section.counts} />
       </Card>

@@ -25,12 +25,13 @@ from app.ai.client import AIClient, AIError
 from app.ai.fixes import generate_ai_fixes
 from app.ai.questions import QuestionsError, generate_questions
 from app.checks.llms_txt import LlmsTxtReport, check_llms_txt, llms_txt_url_for
+from app.checks.profile import SITE_TYPE_LABELS, SITE_TYPES, SiteType, detect_site_type
 from app.checks.robots import RobotsReport, check_robots, is_allowed
 from app.checks.schema import check_structured_data
 from app.crawler import OUR_BOT, SiteNotReadable, crawl_site
 from app.fetcher import Resolver, make_client, normalize_url, resolve_host
 from app.fixes import build_code_fixes
-from app.scoring import HOW_WE_SCORE, SCORING_VERSION, best_business, compute_score
+from app.scoring import HOW_WE_SCORE, SCORING_VERSION, best_business, best_person, compute_score
 
 STEPS = [
     ("crawlers", "Checking AI crawler access"),
@@ -58,11 +59,14 @@ async def run_audit(
     resolver: Resolver = resolve_host,
     on_progress: ProgressCallback | None = None,
     ai: AIClient | None = None,
+    site_type: str = "auto",
 ) -> dict:
     """Audit one website. Raises BlockedURLError only for addresses we refuse to check.
 
     With `ai`, the report also lists the questions people ask AI about the business.
     Without it (or if the AI fails), everything else still works.
+    site_type: "auto" (decided by our rules), or "business" / "personal" when the visitor
+    asked for a check under a type of their choice.
     """
     start_url = normalize_url(url)
     progress = on_progress or (lambda step: None)
@@ -101,15 +105,22 @@ async def run_audit(
 
     progress("score")
     pages = [c.page for c in crawl.pages]
-    report = compute_score(pages, schemas, robots, llms)
+    if site_type in SITE_TYPES:
+        kind = SiteType(site_type, ["You chose this type."])
+    else:
+        kind = detect_site_type(pages, schemas)
+    report = compute_score(pages, schemas, robots, llms, site_type=kind.kind)
     business = best_business(schemas)
+    person = best_person(schemas)
 
     if ai is None or not ai.configured:
         questions = {"status": "skipped", "message": "AI is not set up."}
     else:
         progress("questions")
         try:
-            questions = (await generate_questions(ai, pages, schemas, business)).to_dict()
+            questions = (
+                await generate_questions(ai, pages, schemas, business, site_type=kind.kind)
+            ).to_dict()
         except (AIError, QuestionsError):
             questions = {
                 "status": "unavailable",
@@ -126,6 +137,8 @@ async def run_audit(
         broken_blocks=sum(s.broken_json_ld_blocks for s in schemas),
         summary_sentence=report.answer_first.answer_sentence,
         local_hint=questions.get("local"),
+        person=person,
+        profile=report.profile,
     )
     if ai is None or not ai.configured:
         ai_fixes_status = "skipped"
@@ -133,7 +146,15 @@ async def run_audit(
         progress("fixes")
         try:
             fixes += await generate_ai_fixes(
-                ai, issue_ids, pages, schemas, business, report.titles, questions
+                ai,
+                issue_ids,
+                pages,
+                schemas,
+                business,
+                report.titles,
+                questions,
+                site_type=kind.kind,
+                person=person,
             )
             ai_fixes_status = "done"
         except AIError:
@@ -146,6 +167,10 @@ async def run_audit(
         "url": start_url,
         "final_url": pages[0].url,
         "scoring_version": SCORING_VERSION,
+        "site_type": kind.kind,  # "business" or "personal"
+        "site_type_label": SITE_TYPE_LABELS[kind.kind],
+        "site_type_reasons": kind.reasons,
+        "site_type_chosen": site_type in SITE_TYPES,  # True = the visitor picked it
         "score": report.score,
         "grade": report.grade,
         "categories": [{**asdict(c), "percent": c.percent} for c in report.categories],
@@ -164,6 +189,12 @@ async def run_audit(
         "business": (
             {**asdict(business), "missing_fields": business.missing_fields} if business else None
         ),
+        "person": asdict(person) if person else None,
+        "profile": (
+            {**asdict(report.profile), "sections_missing": report.profile.sections_missing}
+            if report.profile
+            else None
+        ),
         "faq": [asdict(item) for s in schemas for item in s.faq],
         "schema_types": sorted({t for s in schemas for t in s.types}),
         "answer_first": {
@@ -176,7 +207,7 @@ async def run_audit(
         "questions": questions,
         "fixes": [asdict(fix) for fix in fixes],
         "ai_fixes_status": ai_fixes_status,  # "done", "skipped" (no AI) or "unavailable"
-        "how_we_score": HOW_WE_SCORE,
+        "how_we_score": HOW_WE_SCORE[kind.kind],
     }
 
 

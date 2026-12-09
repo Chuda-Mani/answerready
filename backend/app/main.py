@@ -8,7 +8,7 @@ Then open http://127.0.0.1:8000/docs to try the API in the browser.
 import logging
 import re
 from functools import partial
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -70,6 +70,9 @@ class AuditRequest(BaseModel):
     url: str = Field(
         min_length=1, max_length=2000, description="Website address", examples=["example.com"]
     )
+    site_type: Literal["auto", "business", "personal"] = Field(
+        "auto", description="auto = decided by our rules; or check as a business / personal site"
+    )
 
 
 @app.get("/health")
@@ -122,6 +125,8 @@ async def start_audit(
 
     job = store.create(url, visitor_hash=visitor)
     await store.save(job)
+    if request.site_type != "auto":  # the visitor asked for a check as a chosen type
+        runner = partial(runner, site_type=request.site_type)
     background_tasks.add_task(run_job, job, runner, store)
     return job.to_dict()
 

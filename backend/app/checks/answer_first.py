@@ -14,6 +14,9 @@ The sentence must be about *this business*: the business's name must come before
 "We" / "Our". The name comes from the business schema, the page title and the domain
 (see name_keys). Without this, "Lists are one of Python's data types" on python.org
 would wrongly count as the site's answer.
+
+On personal sites (portfolios), a first-person introduction also counts:
+"Hi, I'm Priya Sharma, a UX designer in Pune." or "I build data pipelines for startups."
 """
 
 from __future__ import annotations
@@ -44,6 +47,13 @@ DIRECT_ANSWER = re.compile(
     re.IGNORECASE,
 )
 SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+# Personal sites: "I'm ...", "Hi, I'm ...", "I am ...", "My name is ...", "I build/design ...".
+FIRST_PERSON_ANSWER = re.compile(
+    r"^(?:(?:hi|hello|hey)\b[\s,!.]*(?:there[\s,!.]*)?)?"
+    r"(?:i(?:'|’)m\b|i am\b|my name is\b"
+    r"|i (?:build|design|develop|create|write|help|make|teach|work|research|study|lead|run)\b)",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -59,13 +69,13 @@ class AnswerFirstReport:
         )
 
 
-def is_direct_answer(sentence: str) -> bool:
+def is_direct_answer(sentence: str, first_person: bool = False) -> bool:
     words = len(sentence.split())
-    return (
-        MIN_ANSWER_WORDS <= words <= MAX_ANSWER_WORDS
-        and not sentence.rstrip().endswith("?")
-        and DIRECT_ANSWER.search(sentence) is not None
-    )
+    if not (MIN_ANSWER_WORDS <= words <= MAX_ANSWER_WORDS) or sentence.rstrip().endswith("?"):
+        return False
+    if first_person and FIRST_PERSON_ANSWER.match(sentence.strip()):
+        return True
+    return DIRECT_ANSWER.search(sentence) is not None
 
 
 def _plain(text: str) -> str:
@@ -110,11 +120,20 @@ def is_about_business(sentence: str, names: list[str]) -> bool:
     return any(re.search(rf"\b{re.escape(name)}\b", before) for name in names)
 
 
-def check_answer_first(page: ParsedPage, names: list[str] | None = None) -> AnswerFirstReport:
-    """Words before the first direct answer. With `names`, the answer must be about them."""
+def check_answer_first(
+    page: ParsedPage, names: list[str] | None = None, *, first_person: bool = False
+) -> AnswerFirstReport:
+    """Words before the first direct answer. With `names`, the answer must be about them.
+    first_person=True (personal sites): "Hi, I'm ..." introductions count too."""
     words_so_far = 0
     for block in page.blocks:
         for sentence in SENTENCE_END.split(block):
+            if (
+                first_person
+                and is_direct_answer(sentence, first_person=True)
+                and (FIRST_PERSON_ANSWER.match(sentence.strip()))
+            ):
+                return AnswerFirstReport(words_so_far, sentence.strip())
             if is_direct_answer(sentence) and is_about_business(sentence, names or []):
                 return AnswerFirstReport(words_so_far, sentence.strip())
             words_so_far += len(sentence.split())

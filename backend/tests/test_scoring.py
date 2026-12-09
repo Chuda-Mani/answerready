@@ -92,15 +92,15 @@ def test_worst_site_scores_0_and_lists_critical_issues_first():
     report = score(worst_inputs())
     assert report.score == 0
     assert [(i.id, i.severity, i.points) for i in report.issues] == [
-        ("faq", "critical", 17),
         ("robots", "critical", 13),  # search bots blocked
         ("noindex", "critical", 5),  # homepage asks not to be listed
         ("answer", "high", 20),
         ("business", "high", 15),
-        ("schema_broken", "high", 5),
+        ("faq", "high", 10),  # useful, not required: high, no longer critical (v3)
+        ("schema_broken", "high", 10),
         ("questions", "medium", 10),
         ("titles", "medium", 10),
-        ("llms", "medium", 3),
+        ("llms", "medium", 5),
         ("robots_training", "medium", 2),  # training bots blocked: only medium
     ]
     assert report.grade == "AI tools struggle to quote you"
@@ -110,13 +110,13 @@ def test_dental_clinic_sample():
     report = score(fixture_inputs("dental_clinic.html"))
     assert {c.key: c.points for c in report.categories} == {
         "crawlers": 20,
-        "structured_data": 5,  # no FAQ schema, no llms.txt, no broken blocks
+        "structured_data": 10,  # no FAQ schema, no llms.txt, readable schema (10)
         "answer_first": 20,  # answer after 5 words
         "business": 15,  # Dentist schema with every detail
         "questions": 14,  # 2 question headings (4) + a good title (10)
     }
-    assert report.score == 74
-    assert [(i.id, i.points) for i in report.issues] == [("faq", 17), ("questions", 6), ("llms", 3)]
+    assert report.score == 79
+    assert [(i.id, i.points) for i in report.issues] == [("faq", 10), ("questions", 6), ("llms", 5)]
     assert report.question_headings == ["Do you accept walk-ins?", "Do you treat children?"]
 
 
@@ -205,13 +205,13 @@ def test_few_faqs():
     report = with_changes(
         schemas=[StructuredDataReport(faq=THREE_FAQS[:2], business=FULL_BUSINESS)]
     )
-    assert report.score == 94
-    assert (issue(report, "faq").severity, issue(report, "faq").points) == ("medium", 6)
+    assert report.score == 96
+    assert (issue(report, "faq").severity, issue(report, "faq").points) == ("medium", 4)
 
 
 def test_incomplete_llms_txt():
     report = with_changes(llms=llms(summary=False))
-    assert issue(report, "llms").points == 1
+    assert issue(report, "llms").points == 2
     assert "a summary line" in issue(report, "llms").detail
 
 
@@ -255,7 +255,7 @@ def test_no_schema_at_all_earns_no_schema_points():
     report = with_changes(schemas=[StructuredDataReport()])
     assert (issue(report, "schema_none").severity, issue(report, "schema_none").points) == (
         "medium",
-        5,
+        10,
     )
 
 
@@ -279,5 +279,6 @@ def test_grades():
 
 def test_report_carries_scoring_version_and_how_we_score_text():
     report = score(perfect_inputs())
-    assert report.version == SCORING_VERSION == "2"
-    assert "not a ranking" in HOW_WE_SCORE[0]
+    assert report.version == SCORING_VERSION == "3"
+    assert "not a ranking" in HOW_WE_SCORE["business"][0]
+    assert "Profile details" in " ".join(HOW_WE_SCORE["personal"])

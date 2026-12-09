@@ -102,7 +102,20 @@ export interface AuditResult {
   fixes?: Fix[];
   ai_fixes_status?: "done" | "skipped" | "unavailable";
   how_we_score?: string[];
+  /** Scoring v3: which rules scored this site, and why we think it's that kind of site. */
+  site_type?: SiteType;
+  site_type_label?: string;
+  site_type_reasons?: string[];
+  site_type_chosen?: boolean;
+  profile?: {
+    profile_links: string[];
+    has_contact: boolean;
+    sections_found: string[];
+    sections_missing: string[];
+  } | null;
 }
+
+export type SiteType = "business" | "personal";
 
 export interface Job {
   id: string;
@@ -160,8 +173,9 @@ async function friendlyError(response: Response): Promise<string> {
 }
 
 /** Start checking a website. Answers at once with a job; poll getAudit for progress. */
-export function startAudit(url: string): Promise<Job> {
-  return request<Job>("/api/audits", { method: "POST", body: JSON.stringify({ url }) });
+export function startAudit(url: string, siteType?: SiteType): Promise<Job> {
+  const body = siteType ? { url, site_type: siteType } : { url };
+  return request<Job>("/api/audits", { method: "POST", body: JSON.stringify(body) });
 }
 
 /** Progress of a check, and the report once it's finished. */

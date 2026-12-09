@@ -196,3 +196,27 @@ def test_allowed_origins_from_env(monkeypatch):
 
     monkeypatch.setenv("ALLOWED_ORIGINS", "http://localhost:3000, https://answerready.app/")
     assert get_settings().allowed_origins == ("http://localhost:3000", "https://answerready.app")
+
+
+# ---------- choosing the site type ----------
+
+
+def test_a_check_can_be_run_as_a_chosen_site_type(store):
+    seen = {}
+
+    async def runner(url, on_progress, site_type="auto"):
+        seen["site_type"] = site_type
+        return {"status": "done", "url": url, "score": 50}
+
+    client = client_with(runner, store)
+    client.post("/api/audits", json={"url": "priya.example", "site_type": "personal"})
+    assert seen["site_type"] == "personal"
+    client.post("/api/audits", json={"url": "priya.example"})
+    assert seen["site_type"] == "auto"  # not passed on: the runner decides
+
+
+def test_an_unknown_site_type_is_refused(store):
+    response = client_with(finished_runner, store).post(
+        "/api/audits", json={"url": "priya.example", "site_type": "shop"}
+    )
+    assert response.status_code == 422

@@ -3,16 +3,23 @@
 The AI readiness score (0-100) measures how easy a site makes it for AI tools to read,
 understand and quote it. It is NOT a prediction of rankings or of appearing in any AI
 tool: no AI company publishes how it picks sources. Plain rules, no AI: the same site
-always gets the same score.
+always gets the same score. There is no official standard for this; the weights below are
+our own judgment, written down so anyone can check them (full list: docs/SCORING.md).
 
-Five areas (weights from CLAUDE.md), scoring rules version 2 (full list: docs/SCORING.md):
-    Crawler access     20   search bots 13 (Googlebot 5, others 2), homepage not noindex 5,
-                            training bots 2
-    Structured data    25   FAQ schema 17, llms.txt 3, valid schema with no broken blocks 5
-    Answer-first       20   by words before the first direct answer on the homepage
-    Business details   15   5 for business schema + 10 for details (local: name, address,
-                            phone, hours, url 2 each; online: name 4, phone 3, url 3)
-    Question coverage  20   2 per question answered as a heading (max 10) + good titles (max 10)
+Scoring rules version 3. Two site types (see app/checks/profile.py), five areas each:
+
+    Business site                           Personal site / portfolio
+    Crawler access     20 (same for both)    search bots 13 (Googlebot 5), not noindex 5,
+                                             training bots 2
+    Structured data    25 FAQ schema 10,      Person profile schema 10, llms.txt 5,
+                          llms.txt 5,          readable schema with no errors 10
+                          readable schema 10
+    Answer-first       20 words before the    same, and "Hi, I'm ..." intros count
+                          first direct answer
+    Details            15 business details    profile details: profile links 5, a way to
+                          (schema)             contact you 5, Person schema details 5
+    Coverage           20 question headings   key sections (about, work, experience,
+                          10 + page titles 10  skills, contact) 10 + page titles 10
 
 Promise: every lost point belongs to exactly one issue, so the issues' "+points"
 always add up to 100 minus the score.
@@ -28,26 +35,47 @@ from dataclasses import dataclass, field
 
 from app.checks.answer_first import AnswerFirstReport, check_answer_first, name_keys
 from app.checks.llms_txt import LlmsTxtReport
+from app.checks.profile import BUSINESS, PERSONAL, SECTION_NAMES, ProfileReport, check_profile
 from app.checks.robots import CrawlerAccess, RobotsReport
-from app.checks.schema import BusinessInfo, StructuredDataReport
+from app.checks.schema import BusinessInfo, PersonInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
 
-SCORING_VERSION = "2"
+SCORING_VERSION = "3"
 
-# Shown on the report under "How we score", in plain words.
-HOW_WE_SCORE = [
+_COMMON_START = [
     "This is an AI readiness score: how easy your site makes it for AI tools to read, "
     "understand and quote you. It is not a ranking and no tool can promise AI will cite you.",
     "Crawler access (20): search bots allowed in robots.txt (13, Google counts most), "
     "homepage allowed in search results (5), AI training bots (2).",
-    "Structured data (25): FAQ schema (17), llms.txt (3), readable schema with no errors (5).",
-    "Answer-first content (20): how soon your homepage says what you do.",
-    "Business details (15): business schema with your name, phone and website, plus address "
-    "and hours if customers visit you.",
-    "Question coverage (20): questions answered on your pages, and clear page titles.",
-    "The score is calculated by fixed rules, not by AI, so the same site gets the same score.",
 ]
+_COMMON_END = [
+    "The score is calculated by fixed rules, not by AI, so the same site gets the same score. "
+    "There is no official standard for this; our rules are published in full.",
+]
+# Shown on the report under "How we score", in plain words, for each site type.
+HOW_WE_SCORE = {
+    BUSINESS: [
+        *_COMMON_START,
+        "Structured data (25): FAQ schema (10), llms.txt (5), readable schema with no errors (10).",
+        "Answer-first content (20): how soon your homepage says what you do.",
+        "Business details (15): business schema with your name, phone and website, plus "
+        "address and hours if customers visit you.",
+        "Question coverage (20): questions answered on your pages, and clear page titles.",
+        *_COMMON_END,
+    ],
+    PERSONAL: [
+        *_COMMON_START,
+        "Structured data (25): a Person profile schema (10), llms.txt (5), readable schema "
+        "with no errors (10).",
+        "Answer-first content (20): how soon your homepage says who you are and what you do.",
+        "Profile details (15): links to your professional profiles (5), a way to contact "
+        "you (5), and your role, profile links and photo in your Person schema (5).",
+        "Sections and titles (20): clear About, Work, Experience, Skills and Contact sections "
+        "(10), and clear page titles (10).",
+        *_COMMON_END,
+    ],
+}
 
 # Search bots: Google is by far the largest, so blocking it costs the most.
 SEARCH_BOT_POINTS = {
@@ -60,6 +88,8 @@ SEARCH_BOT_POINTS = {
 # Business details: local businesses need address and hours; online-only ones don't.
 LOCAL_FIELD_POINTS = {"name": 2, "address": 2, "telephone": 2, "opening_hours": 2, "url": 2}
 ONLINE_FIELD_POINTS = {"name": 4, "telephone": 3, "url": 3}
+# Person schema details (personal sites): name counts under "Structured data".
+PERSON_FIELD_POINTS = {"job_title": 2, "same_as": 2, "image": 1}
 
 SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2}
 FIELD_NAMES = {
@@ -68,6 +98,16 @@ FIELD_NAMES = {
     "telephone": "phone number",
     "opening_hours": "opening hours",
     "url": "website address",
+}
+PERSON_FIELD_NAMES = {
+    "name": "name",
+    "job_title": "role (jobTitle)",
+    "same_as": "profile links (sameAs)",
+    "image": "photo",
+}
+CATEGORY_LABELS = {
+    BUSINESS: {"business": "Business details", "questions": "Question coverage"},
+    PERSONAL: {"business": "Profile details", "questions": "Sections and titles"},
 }
 
 
@@ -86,7 +126,7 @@ class Category:
 
 @dataclass
 class Issue:
-    id: str  # matches a fix type in step 3: robots, faq, llms, answer, business, titles, ...
+    id: str  # matches a fix type: robots, faq, llms, answer, business, person_schema, ...
     severity: str  # "critical", "high" or "medium"
     title: str
     detail: str
@@ -101,6 +141,8 @@ class ScoreReport:
     answer_first: AnswerFirstReport
     titles: TitleReport
     question_headings: list[str] = field(default_factory=list)
+    site_type: str = BUSINESS
+    profile: ProfileReport | None = None
     version: str = SCORING_VERSION
 
     @property
@@ -120,8 +162,10 @@ def compute_score(
     schemas: list[StructuredDataReport],  # one per page, same order
     robots: RobotsReport,
     llms: LlmsTxtReport,
+    site_type: str = BUSINESS,
 ) -> ScoreReport:
     issues: list[Issue] = []
+    personal = site_type == PERSONAL
 
     def lose(points: int, make_issue: Callable[[], Issue]) -> None:
         """Record lost points. The issue is only built when points were really lost."""
@@ -130,7 +174,7 @@ def compute_score(
             issue.points = points
             issues.append(issue)
 
-    # ----- 1. Crawler access (20) -----
+    # ----- 1. Crawler access (20), the same for every site -----
     search_bots = robots.in_group("search")
     training_bots = robots.in_group("training")
     search_pts = sum(SEARCH_BOT_POINTS.get(c.bot, 0) for c in search_bots if c.allowed)
@@ -148,64 +192,92 @@ def compute_score(
     crawler_pts = search_pts + training_pts + index_pts
 
     # ----- 2. Structured data (25) -----
-    faq = [item for s in schemas for item in s.faq]
-    faq_pts = 17 if len(faq) >= 3 else 11 if faq else 0
-    lose(17 - faq_pts, lambda: _faq_issue(len(faq)))
-
     llms_pts = 0
     if llms.found:
-        llms_pts = 3 if (llms.has_title and llms.has_summary) else 2
-    lose(3 - llms_pts, lambda: _llms_issue(llms))
+        llms_pts = 5 if (llms.has_title and llms.has_summary) else 3
+    lose(5 - llms_pts, lambda: _llms_issue(llms))
 
     broken = sum(s.broken_json_ld_blocks for s in schemas)
-    has_schema = any(s.types or s.faq or s.business for s in schemas)
-    clean_pts = 5 if (has_schema and broken == 0) else 0
-    lose(5 - clean_pts, lambda: _schema_quality_issue(broken))
-    structured_pts = faq_pts + llms_pts + clean_pts
+    has_schema = any(s.types or s.faq or s.business or s.person for s in schemas)
+    clean_pts = 10 if (has_schema and broken == 0) else 0
+    business = best_business(schemas)
+    person = best_person(schemas)
+
+    if personal:
+        person_pts = (10 if person.name else 5) if person else 0
+        # Person schema details (role, profile links, photo) belong to "Profile details",
+        # but with no Person schema at all they are lost along with it: one cause, one issue.
+        detail_pts = (
+            sum(pts for f, pts in PERSON_FIELD_POINTS.items() if getattr(person, f))
+            if person
+            else 0
+        )
+        if not has_schema:
+            lose(25 - person_pts - clean_pts - detail_pts, lambda: _person_missing_issue(True))
+        else:
+            if broken:
+                lose(10 - clean_pts, lambda: _schema_quality_issue(broken))
+            if person is None:
+                lose(15, lambda: _person_missing_issue(False))
+            else:
+                lose(15 - person_pts - detail_pts, lambda: _person_details_issue(person))
+        structured_pts = person_pts + llms_pts + clean_pts
+    else:
+        faq = [item for s in schemas for item in s.faq]
+        faq_pts = 10 if len(faq) >= 3 else 6 if faq else 0
+        lose(10 - faq_pts, lambda: _faq_issue(len(faq)))
+        lose(10 - clean_pts, lambda: _schema_quality_issue(broken))
+        structured_pts = faq_pts + llms_pts + clean_pts
 
     # ----- 3. Answer-first (20) -----
-    business = best_business(schemas)  # its name helps spot the business's own answer
     if pages:
-        names = name_keys(pages[0], business.name if business else "")
-        answer = check_answer_first(pages[0], names)
+        known_name = (
+            (person.name if person else "") if personal else (business.name if business else "")
+        )
+        names = name_keys(pages[0], known_name)
+        answer = check_answer_first(pages[0], names, first_person=personal)
     else:
         answer = AnswerFirstReport(None)
     answer_pts = _answer_points(answer.words_before_answer)
-    lose(20 - answer_pts, lambda: _answer_issue(answer))
+    lose(20 - answer_pts, lambda: _answer_issue(answer, personal))
 
-    # ----- 4. Business details (15) -----
-    business_pts = 0
-    if business:
-        table = LOCAL_FIELD_POINTS if business.is_local else ONLINE_FIELD_POINTS
-        business_pts = 5 + sum(pts for f, pts in table.items() if getattr(business, f))
-    lose(15 - business_pts, lambda: _business_issue(business))
+    # ----- 4. Details (15) -----
+    profile = check_profile(pages) if personal else None
+    if personal:
+        links = len(profile.profile_links)
+        links_pts = 5 if links >= 2 else 3 if links == 1 else 0
+        lose(5 - links_pts, lambda: _profile_links_issue(profile))
+        contact_pts = 5 if profile.has_contact else 0
+        lose(5 - contact_pts, _contact_issue)
+        details_pts = links_pts + contact_pts + detail_pts
+    else:
+        details_pts = 0
+        if business:
+            table = LOCAL_FIELD_POINTS if business.is_local else ONLINE_FIELD_POINTS
+            details_pts = 5 + sum(pts for f, pts in table.items() if getattr(business, f))
+        lose(15 - details_pts, lambda: _business_issue(business))
 
-    # ----- 5. Question coverage (20) -----
+    # ----- 5. Coverage (20) -----
     questions = _question_headings(pages)
-    question_pts = 2 * min(len(questions), 5)
-    lose(
-        10 - question_pts,
-        lambda: Issue(
-            "questions",
-            "medium",
-            "Few questions are answered on your pages",
-            f"Your pages answer {len(questions)} question(s) as headings. AI tools look for "
-            "clear question-and-answer sections, such as an FAQ with 5 or more questions.",
-            0,
-        ),
-    )
+    if personal:
+        coverage_main = 2 * len(profile.sections_found)
+        lose(10 - coverage_main, lambda: _sections_issue(profile))
+    else:
+        coverage_main = 2 * min(len(questions), 5)
+        lose(10 - coverage_main, lambda: _questions_issue(len(questions)))
 
     titles = check_titles(pages)
     title_pts = round(10 * titles.good_count / len(titles.pages)) if titles.pages else 0
     lose(10 - title_pts, lambda: _titles_issue(titles))
-    coverage_pts = question_pts + title_pts
+    coverage_pts = coverage_main + title_pts
 
+    labels = CATEGORY_LABELS[PERSONAL if personal else BUSINESS]
     categories = [
         Category("crawlers", "Crawler access", crawler_pts, 20),
         Category("structured_data", "Structured data", structured_pts, 25),
         Category("answer_first", "Answer-first content", answer_pts, 20),
-        Category("business", "Business details", business_pts, 15),
-        Category("questions", "Question coverage", coverage_pts, 20),
+        Category("business", labels["business"], details_pts, 15),
+        Category("questions", labels["questions"], coverage_pts, 20),
     ]
     issues.sort(key=lambda i: (SEVERITY_ORDER[i.severity], -i.points))
     return ScoreReport(
@@ -215,6 +287,8 @@ def compute_score(
         answer_first=answer,
         titles=titles,
         question_headings=questions,
+        site_type=PERSONAL if personal else BUSINESS,
+        profile=profile,
     )
 
 
@@ -242,6 +316,15 @@ def is_noindex(meta_robots: str) -> bool:
 def best_business(schemas: list[StructuredDataReport]) -> BusinessInfo | None:
     found = [s.business for s in schemas if s.business]
     return max(found, key=lambda b: b.completeness) if found else None
+
+
+def best_person(schemas: list[StructuredDataReport]) -> PersonInfo | None:
+    found = [s.person for s in schemas if s.person]
+    return max(found, key=_person_completeness) if found else None
+
+
+def _person_completeness(person: PersonInfo) -> int:
+    return bool(person.name) + sum(bool(getattr(person, f)) for f in PERSON_FIELD_POINTS)
 
 
 def _question_headings(pages: list[ParsedPage]) -> list[str]:
@@ -325,7 +408,7 @@ def _training_bots_issue(training_bots: list[CrawlerAccess]) -> Issue:
         "AI training crawlers are blocked",
         f"Your robots.txt blocks {_join([c.bot for c in blocked])}. This does not remove you "
         "from AI search, and blocking training is a valid choice. It can mean future AI "
-        "models know less about your business.",
+        "models know less about you.",
         0,
     )
 
@@ -334,10 +417,10 @@ def _faq_issue(faq_count: int) -> Issue:
     if faq_count == 0:
         return Issue(
             "faq",
-            "critical",
+            "high",
             "No FAQ structured data",
-            "AI tools look for FAQ schema to find clean question-and-answer pairs. "
-            "Your site has none.",
+            "FAQ schema hands AI tools clean question-and-answer pairs they can quote. It's "
+            "not required, but it's one of the clearest ways to answer customers' questions.",
             0,
         )
     return Issue(
@@ -375,12 +458,19 @@ def _llms_issue(llms: LlmsTxtReport) -> Issue:
     )
 
 
-def _answer_issue(answer: AnswerFirstReport) -> Issue:
+def _answer_issue(answer: AnswerFirstReport, personal: bool = False) -> Issue:
     if answer.words_before_answer is None:
-        detail = (
-            "No sentence on your homepage clearly says what your business is or does. "
-            "AI tools quote pages that answer in the first 40-60 words."
-        )
+        if personal:
+            detail = (
+                "No sentence near the top of your homepage says who you are and what you do, "
+                'such as "I\'m Priya Sharma, a UX designer in Pune." AI tools quote pages '
+                "that answer in the first 40-60 words."
+            )
+        else:
+            detail = (
+                "No sentence on your homepage clearly says what your business is or does. "
+                "AI tools quote pages that answer in the first 40-60 words."
+            )
     else:
         detail = (
             f"The first direct answer on your homepage comes after about "
@@ -410,6 +500,17 @@ def _business_issue(business: BusinessInfo | None) -> Issue:
     )
 
 
+def _questions_issue(found: int) -> Issue:
+    return Issue(
+        "questions",
+        "medium",
+        "Few questions are answered on your pages",
+        f"Your pages answer {found} question(s) as headings. AI tools look for clear "
+        "question-and-answer sections, such as an FAQ with 5 or more questions.",
+        0,
+    )
+
+
 def _titles_issue(titles: TitleReport) -> Issue:
     bad = [p for p in titles.pages if not p.is_good]
     examples = ", ".join(f'"{p.title}"' if p.title else "(no title)" for p in bad[:3])
@@ -419,5 +520,76 @@ def _titles_issue(titles: TitleReport) -> Issue:
         "Page titles don't match real questions",
         f"{len(bad)} of {len(titles.pages)} page titles are vague, missing, too long or "
         f"repeated (for example {examples}). Titles should say what the page answers.",
+        0,
+    )
+
+
+# ----- personal sites -----
+
+
+def _person_missing_issue(no_schema_at_all: bool) -> Issue:
+    start = (
+        "Your site has no structured data at all."
+        if no_schema_at_all
+        else ("Your site has no Person profile in its structured data.")
+    )
+    return Issue(
+        "person_schema",
+        "high",
+        "No Person profile for AI tools",
+        f"{start} A Person profile is a short hidden block with your name, role and links "
+        "to your LinkedIn or GitHub. It tells AI tools exactly who you are, so they don't "
+        "mix you up with someone else who has the same name.",
+        0,
+    )
+
+
+def _person_details_issue(person: PersonInfo) -> Issue:
+    missing = [PERSON_FIELD_NAMES["name"]] if not person.name else []
+    missing += [PERSON_FIELD_NAMES[f] for f in PERSON_FIELD_POINTS if not getattr(person, f)]
+    return Issue(
+        "person_details",
+        "medium",
+        "Your Person profile is missing details",
+        f"Your Person schema doesn't include your {_join(missing)}.",
+        0,
+    )
+
+
+def _profile_links_issue(profile: ProfileReport) -> Issue:
+    found = (
+        f"only a link to your {profile.profile_links[0]} profile"
+        if profile.profile_links
+        else "no links to your professional profiles"
+    )
+    return Issue(
+        "profile_links",
+        "medium",
+        "Few links to your professional profiles",
+        f"Your homepage has {found}. Links to LinkedIn, GitHub or similar help AI tools "
+        "confirm who you are and connect your site to your work.",
+        0,
+    )
+
+
+def _contact_issue() -> Issue:
+    return Issue(
+        "contact",
+        "medium",
+        "No clear way to contact you",
+        "We found no email link or contact section. People, and AI tools asked how to "
+        "reach you, need one clear way to get in touch.",
+        0,
+    )
+
+
+def _sections_issue(profile: ProfileReport) -> Issue:
+    missing = [SECTION_NAMES[key] for key in profile.sections_missing]
+    return Issue(
+        "sections",
+        "medium",
+        "Some key sections are missing",
+        f"We couldn't find a clear {_join(missing)} section. AI tools answer questions like "
+        '"what has this person worked on?" from clearly labelled sections.',
         0,
     )

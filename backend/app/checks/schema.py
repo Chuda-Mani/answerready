@@ -11,6 +11,9 @@ We look for:
   (Google shows FAQ rich results only for some sites now, but AI tools still read it.)
 - Business schema (Organization / LocalBusiness and types like Dentist, Restaurant):
   the name, address, phone, opening hours and website, with no guessing.
+- Person schema (Person, or a ProfilePage about a person): for personal sites and
+  portfolios, the person's name, role, profile links (sameAs) and photo. Only a person who
+  is the page's main subject counts, not an article's author or a company's founder.
 - Broken JSON-LD blocks: typing mistakes that make a block unreadable.
 
 JSON-LD is read one block at a time by our own code, because extruct drops *every*
@@ -87,11 +90,21 @@ class BusinessInfo:
 
 
 @dataclass
+class PersonInfo:
+    name: str = ""
+    job_title: str = ""
+    same_as: list[str] = field(default_factory=list)  # profile links: LinkedIn, GitHub...
+    image: str = ""
+    url: str = ""
+
+
+@dataclass
 class StructuredDataReport:
     types: list[str] = field(default_factory=list)  # top-level schema types found on the page
     broken_json_ld_blocks: int = 0
     faq: list[FaqItem] = field(default_factory=list)
     business: BusinessInfo | None = None
+    person: PersonInfo | None = None
 
     @property
     def has_faq(self) -> bool:
@@ -122,7 +135,47 @@ def check_structured_data(html: str, url: str) -> StructuredDataReport:
     if businesses:
         # If there are several, keep the one with the most details filled in.
         report.business = max(businesses, key=lambda b: b.completeness)
+
+    people = [_person_info(p) for p in _main_people(top_items)]
+    if people:
+        report.person = max(people, key=lambda p: bool(p.name) + bool(p.job_title) + len(p.same_as))
     return report
+
+
+def _main_people(top_items: list[dict]) -> list[dict]:
+    """Person items that are a page's main subject: top-level, or a ProfilePage's subject."""
+    found = []
+    for item in top_items:
+        types = _types(item)
+        if "Person" in types:
+            found.append(item)
+        if "ProfilePage" in types:
+            for key in ("mainEntity", "about"):
+                found += [
+                    p
+                    for p in _as_list(item.get(key))
+                    if isinstance(p, dict) and "Person" in _types(p)
+                ]
+    return found
+
+
+def _person_info(item: dict) -> PersonInfo:
+    return PersonInfo(
+        name=_text(item.get("name")),
+        job_title=_text(item.get("jobTitle")),
+        same_as=[s for s in (_text(v) for v in _as_list(item.get("sameAs"))) if s],
+        image=_image(item.get("image")),
+        url=_text(item.get("url")),
+    )
+
+
+def _image(value) -> str:
+    """A photo link: plain text, or an ImageObject with a url inside."""
+    if isinstance(value, list):
+        return next((i for i in (_image(v) for v in value) if i), "")
+    if isinstance(value, dict):
+        return _text(value.get("url") or value.get("contentUrl"))
+    return _text(value)
 
 
 # ---------- reading the two formats ----------

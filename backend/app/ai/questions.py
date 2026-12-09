@@ -21,6 +21,7 @@ import re
 from dataclasses import asdict, dataclass
 
 from app.ai.client import AIClient, AIError
+from app.ai.pronouns import neutral_pronouns
 from app.checks.schema import BusinessInfo, StructuredDataReport
 from app.parser import ParsedPage, clean_text
 
@@ -53,7 +54,12 @@ Do this:
      ("best ... in <city>")
    - an online business, product or organisation: what it is, who it's for, pricing or
      cost, how to start, features, support, trust, and comparisons with alternatives
-   Skip questions that don't apply (no "opening hours" for software).
+   - a person's own site (portfolio, resume, creator): who they are, what they do, their
+     skills, experience and projects, whether they're available for work or projects,
+     and how to contact them. Ask the way recruiters and clients ask ("Who is <name>?").
+     For a person, business_type is their role (for example "Python developer").
+   Skip questions that don't apply (no "opening hours" for software or a person).
+   The summary may say which kind of site our own checks think it is; use that.
 3. For each question, judge ONLY from the site summary:
    - "answered": the site clearly answers it
    - "partly": the site gives some of the answer
@@ -108,9 +114,12 @@ def build_site_summary(
     pages: list[ParsedPage],
     schemas: list[StructuredDataReport],
     business: BusinessInfo | None,
+    site_type: str = "",
 ) -> str:
     """A compact, plain-text picture of the site, at most MAX_SUMMARY_CHARS long."""
     lines = [f"Website: {pages[0].url}" if pages else "Website: (unknown)"]
+    if site_type == "personal":
+        lines.append("Kind of site (from our checks): a person's own site or portfolio")
     if business:
         details = ", ".join(
             f"{label}: {value}"
@@ -186,7 +195,7 @@ def validate_questions(data: dict, site_text: str) -> QuestionsResult:
     for item in data["questions"]:
         if not isinstance(item, dict):
             continue
-        text = clean_text(str(item.get("question") or ""))[:150]
+        text = neutral_pronouns(clean_text(str(item.get("question") or "")))[:150]
         if len(text) < 5:
             continue
         if not text.endswith("?"):
@@ -211,7 +220,7 @@ def validate_questions(data: dict, site_text: str) -> QuestionsResult:
     if len(questions) < MIN_QUESTIONS:
         raise QuestionsError(f"only {len(questions)} usable questions")
     return QuestionsResult(
-        business_type=clean_text(str(data.get("business_type") or ""))[:80],
+        business_type=neutral_pronouns(clean_text(str(data.get("business_type") or "")))[:80],
         location=clean_text(str(data.get("location") or ""))[:80],
         questions=questions,
         local=data.get("local") if isinstance(data.get("local"), bool) else None,
@@ -227,10 +236,11 @@ async def generate_questions(
     schemas: list[StructuredDataReport],
     business: BusinessInfo | None,
     *,
+    site_type: str = "",
     attempts: int = 2,
 ) -> QuestionsResult:
     """Ask the AI for questions and check them. Raises AIError or QuestionsError."""
-    summary = build_site_summary(pages, schemas, business)
+    summary = build_site_summary(pages, schemas, business, site_type)
     problem: Exception = QuestionsError("no attempts made")
     for _ in range(attempts):
         data = await ai.complete_json(SYSTEM_PROMPT, f"<site>\n{summary}\n</site>", max_tokens=3000)

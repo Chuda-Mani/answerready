@@ -14,12 +14,12 @@ const STEPS = [
   },
   {
     title: "We score your AI readiness",
-    text: "Five areas, fixed rules, explained in plain words. The same site always gets the same score.",
+    text: "Five areas, fixed rules, explained in plain words. Businesses and portfolios are each judged on what matters for them.",
     icon: <GaugeIcon />,
   },
   {
     title: "We find the questions people ask AI",
-    text: "What people ask about a business like yours, and whether your site actually answers it.",
+    text: "What people ask AI about a business like yours (or about you), and whether your site actually answers it.",
     icon: <ChatIcon />,
   },
   {
@@ -31,10 +31,10 @@ const STEPS = [
 
 const AREAS = [
   { name: "Crawler access", points: 20, text: "Can AI search tools get in? We read robots.txt and noindex tags." },
-  { name: "Structured data", points: 25, text: "FAQ and business schema: facts machines read directly. Plus llms.txt." },
+  { name: "Structured data", points: 25, text: "Schema machines read directly: FAQ for businesses, a Person profile for portfolios. Plus llms.txt." },
   { name: "Answer-first", points: 20, text: "Does your homepage say what you do within the first 60 words?" },
-  { name: "Business details", points: 15, text: "Name, phone, website, and address and hours if customers visit you." },
-  { name: "Question coverage", points: 20, text: "Do your pages answer the questions people really ask?" },
+  { name: "Business or profile details", points: 15, text: "Businesses: name, phone, website, and address and hours if customers visit. Portfolios: profile links and a way to contact you." },
+  { name: "Coverage", points: 20, text: "Businesses: do your pages answer real questions? Portfolios: clear About, Work, Experience, Skills and Contact sections." },
 ];
 
 export default function Home() {

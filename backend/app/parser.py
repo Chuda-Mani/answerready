@@ -45,6 +45,9 @@ class ParsedPage:
     text: str = ""  # visible main text, whitespace tidied
     blocks: list[str] = field(default_factory=list)  # headings and paragraphs, in reading order
     internal_links: list[str] = field(default_factory=list)
+    external_links: list[str] = field(default_factory=list)  # links to other sites (LinkedIn...)
+    has_email_link: bool = False  # a mailto: link somewhere on the page
+    link_labels: list[str] = field(default_factory=list)  # short link texts, menus included
 
     @property
     def word_count(self) -> int:
@@ -70,6 +73,11 @@ def parse_html(html: str, url: str) -> ParsedPage:
 
     # Links are read before we remove the menus, because menus hold most of a site's links.
     page.internal_links = _internal_links(soup, url)
+    page.external_links = _external_links(soup, url)
+    page.has_email_link = any(
+        str(a["href"]).strip().lower().startswith("mailto:") for a in soup.find_all("a", href=True)
+    )
+    page.link_labels = _link_labels(soup)
 
     for tag in soup(INVISIBLE_TAGS + BOILERPLATE_TAGS):
         tag.decompose()  # delete the tag and everything inside it
@@ -134,3 +142,26 @@ def _internal_links(soup: BeautifulSoup, page_url: str) -> list[str]:
         seen.add(absolute)
         links.append(absolute)
     return links
+
+
+def _external_links(soup: BeautifulSoup, page_url: str) -> list[str]:
+    """Unique http(s) links to other sites, in the order they appear."""
+    page_host = urlsplit(page_url).hostname or ""
+    links: list[str] = []
+    for a in soup.find_all("a", href=True):
+        absolute = urldefrag(urljoin(page_url, str(a["href"]).strip())).url
+        parts = urlsplit(absolute)
+        if parts.scheme in ("http", "https") and parts.hostname:
+            if not same_site(parts.hostname, page_host) and absolute not in links:
+                links.append(absolute)
+    return links
+
+
+def _link_labels(soup: BeautifulSoup) -> list[str]:
+    """Unique short link texts ("About", "Projects", "Contact"), menus included."""
+    labels: list[str] = []
+    for a in soup.find_all("a"):
+        text = clean_text(a.get_text(" "))
+        if text and len(text.split()) <= 4 and text.lower() not in (x.lower() for x in labels):
+            labels.append(text)
+    return labels

@@ -12,6 +12,7 @@ import { type AuditIssue, type AuditResult, type Job, unlockAudit } from "@/lib/
 import { AreaMeters, PotentialBar, ScoreGauge } from "./charts";
 import { PointsGrid } from "./innovative";
 import { ShareCard } from "./ShareCard";
+import { SiteTypeNote } from "./SiteTypeNote";
 import { SEVERITY_STATUS, StatusBadge, StatusIcon, statusForPercent } from "./status";
 import { FixesTab } from "./fixes";
 import { BotsTab, Card, IssuesTab, QuestionsTab } from "./tabs";
@@ -90,6 +91,7 @@ export function Report({ job: firstJob }: { job: Job }) {
                 {result.scoring_version ?? "2"}
               </p>
             </div>
+            <SiteTypeNote result={result} />
             {topThree.length > 0 && afterTopThree > score && (
               <div className="glass rounded-2xl p-4">
                 <PotentialBar score={score} after={afterTopThree} fixes={topThree.length} />
@@ -198,7 +200,7 @@ export function Report({ job: firstJob }: { job: Job }) {
           transition={{ duration: 0.22 }}
         >
           {tab === "issues" && <IssuesTab issues={issues} />}
-          {tab === "questions" && <QuestionsTab section={result.questions} />}
+          {tab === "questions" && <QuestionsTab section={result.questions} personal={result.site_type === "personal"} />}
           {tab === "fixes" && (
             <FixesTab
               fixes={fixes}

@@ -1,6 +1,7 @@
 """Ready-to-paste fixes written by code (no AI): robots.txt, noindex, business schema,
-llms.txt and broken schema. The AI-written fixes (FAQ answers, answer-first paragraph,
-page titles) live in app/ai/fixes.py.
+llms.txt and broken schema, and for personal sites a Person profile, profile links, a
+contact section and missing sections. The AI-written fixes (FAQ answers, answer-first
+paragraph, page titles) live in app/ai/fixes.py.
 
 Rules:
 - Never invent facts. Anything we didn't find on the site becomes a [placeholder] the
@@ -18,8 +19,9 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from app.checks.llms_txt import evaluate_llms_txt
+from app.checks.profile import SECTION_NAMES, ProfileReport
 from app.checks.robots import RobotsReport
-from app.checks.schema import BusinessInfo, check_structured_data
+from app.checks.schema import BusinessInfo, PersonInfo, check_structured_data
 from app.checks.titles import GENERIC_TITLES
 from app.parser import ParsedPage
 
@@ -52,7 +54,9 @@ def site_origin(url: str) -> str:
     return f"{parts.scheme}://{parts.netloc}"
 
 
-def business_name(pages: list[ParsedPage], business: BusinessInfo | None) -> str:
+def business_name(
+    pages: list[ParsedPage], business: BusinessInfo | None, fallback: str = "[your business name]"
+) -> str:
     """The business name from schema, else the first non-generic part of the homepage title
     ("Home - Acme Bakery" -> "Acme Bakery", "Welcome to Python.org" -> "Python.org")."""
     if business and business.name:
@@ -64,7 +68,14 @@ def business_name(pages: list[ParsedPage], business: BusinessInfo | None) -> str
             )
             if name and name.lower() not in GENERIC_TITLES:
                 return name
-    return "[your business name]"
+    return fallback
+
+
+def person_name(pages: list[ParsedPage], person: PersonInfo | None) -> str:
+    """The person's name from their Person schema, else from the homepage title."""
+    if person and person.name:
+        return person.name
+    return business_name(pages, None, fallback="[your name]")
 
 
 def jsonld_script(data: dict) -> str:
@@ -181,11 +192,14 @@ def business_schema_fix(
 
 
 def llms_fix(
-    pages: list[ParsedPage], business: BusinessInfo | None, summary_sentence: str
+    pages: list[ParsedPage],
+    business: BusinessInfo | None,
+    summary_sentence: str,
+    name: str = "",
 ) -> Fix | None:
     if not pages:
         return None
-    name = business_name(pages, business)
+    name = name or business_name(pages, business)
     summary = summary_sentence or pages[0].meta_description
     if not summary:
         summary = "[one sentence: what you do, for whom, and where]"
@@ -226,6 +240,106 @@ def schema_broken_fix(broken_blocks: int) -> Fix:
     )
 
 
+# ---------- personal sites ----------
+
+
+def person_schema_fix(
+    pages: list[ParsedPage],
+    person: PersonInfo | None,
+    profile: ProfileReport | None,
+    issue_ids: list[str],
+) -> Fix | None:
+    """A Person profile built from what the site already shows; gaps become placeholders."""
+    if not pages:
+        return None
+    same_as = (
+        (person.same_as if person and person.same_as else None)
+        or (profile.profile_urls if profile and profile.profile_urls else None)
+        or ["[your LinkedIn profile link]", "[your GitHub profile link]"]
+    )
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": person_name(pages, person),
+        "url": f"{site_origin(pages[0].url)}/",
+        "jobTitle": (person.job_title if person and person.job_title else "")
+        or "[your role, e.g. Python developer]",
+        "sameAs": same_as,
+        "image": (person.image if person and person.image else "") or "[link to a photo of you]",
+    }
+    code = jsonld_script(data)
+    # Our own schema check must recognise it as a named Person, with no broken blocks.
+    report = check_structured_data(code, pages[0].url)
+    if report.broken_json_ld_blocks or not (report.person and report.person.name):
+        return None
+    return Fix(
+        "person_schema",
+        issue_ids,
+        "Add a Person profile" if not person else "Complete your Person profile",
+        "Paste inside the <head> of your homepage (in most site builders: Settings, then "
+        "custom code or header code). Replace any [brackets] and keep the quotes around them.",
+        code,
+    )
+
+
+def profile_links_fix(profile: ProfileReport) -> Fix:
+    wanted = [site for site in ("LinkedIn", "GitHub") if site not in profile.profile_links]
+    wanted = wanted or ["X", "Medium"]
+    lines = [f'<a href="[your {site} profile link]" rel="me">{site}</a>' for site in wanted]
+    return Fix(
+        "profile_links",
+        ["profile_links"],
+        "Link to your professional profiles",
+        'Add these links to your homepage, for example in the header or footer. rel="me" tells '
+        "machines these profiles belong to you. Use whichever profiles you actually keep up.",
+        "\n".join(lines),
+    )
+
+
+def contact_fix() -> Fix:
+    code = (
+        '<section id="contact">\n'
+        "  <h2>Contact</h2>\n"
+        '  <p>Email me at <a href="mailto:[your email]">[your email]</a>.</p>\n'
+        "</section>"
+    )
+    return Fix(
+        "contact",
+        ["contact"],
+        "Add a contact section",
+        "Add this near the end of your homepage, and a Contact link in your menu.",
+        code,
+    )
+
+
+SECTION_TEMPLATES = {
+    "about": "[2-3 sentences: who you are, what you do, and where]",
+    "work": "[your best 3 projects: name, what it does, your role, a link]",
+    "experience": "[your roles: title, organisation, dates, one line on what you did]",
+    "skills": "[the tools and skills you use most]",
+    "contact": "[your email address, or a link to a contact form]",
+}
+
+
+def sections_fix(profile: ProfileReport, skip: tuple[str, ...] = ()) -> Fix | None:
+    missing = [key for key in profile.sections_missing if key not in skip]
+    if not missing:
+        return None
+    blocks = [
+        f'<section id="{key}">\n  <h2>{SECTION_NAMES[key]}</h2>\n'
+        f"  <p>{SECTION_TEMPLATES[key]}</p>\n</section>"
+        for key in missing
+    ]
+    return Fix(
+        "sections",
+        ["sections"],
+        "Add the missing sections",
+        "Add these sections to your homepage (or as pages linked from your menu), each with "
+        "a clear heading. Replace the [brackets] with your own words.",
+        "\n\n".join(blocks),
+    )
+
+
 # ---------- all code-written fixes for one report ----------
 
 
@@ -237,10 +351,24 @@ def build_code_fixes(
     broken_blocks: int,
     summary_sentence: str = "",
     local_hint: bool | None = None,
+    *,
+    person: PersonInfo | None = None,
+    profile: ProfileReport | None = None,
 ) -> list[Fix]:
     """Fixes for the issues in `issue_ids` that code can write on its own."""
     fixes: list[Fix | None] = []
     site_url = pages[0].url if pages else ""
+    person_issues = [i for i in issue_ids if i in ("person_schema", "person_details")]
+    if person_issues:
+        fixes.append(person_schema_fix(pages, person, profile, person_issues))
+    if "profile_links" in issue_ids and profile:
+        fixes.append(profile_links_fix(profile))
+    if "contact" in issue_ids:
+        fixes.append(contact_fix())
+    if "sections" in issue_ids and profile:
+        # The contact fix already adds a Contact section; don't hand out two.
+        skip = ("contact",) if "contact" in issue_ids else ()
+        fixes.append(sections_fix(profile, skip))
     if {"robots", "robots_training"} & set(issue_ids):
         fixes.append(robots_fix(robots, site_url))
     if "noindex" in issue_ids and pages:
@@ -249,7 +377,8 @@ def build_code_fixes(
     if business_issues and pages:
         fixes.append(business_schema_fix(pages, business, business_issues, local_hint))
     if "llms" in issue_ids:
-        fixes.append(llms_fix(pages, business, summary_sentence))
+        name = person_name(pages, person) if profile is not None else ""
+        fixes.append(llms_fix(pages, business, summary_sentence, name))
     if "schema_broken" in issue_ids:
         fixes.append(schema_broken_fix(broken_blocks))
     return [f for f in fixes if f is not None]
