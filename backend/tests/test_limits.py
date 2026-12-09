@@ -9,7 +9,14 @@ from test_db import FakeSupabase
 
 from app.config import Settings, get_settings
 from app.jobs import JobStore
-from app.limits import LimitReached, check_allowed, is_local, visitor_hash, visitor_ip
+from app.limits import (
+    UNKNOWN_VISITOR,
+    LimitReached,
+    check_allowed,
+    is_local,
+    visitor_hash,
+    visitor_ip,
+)
 from app.main import app, get_audit_runner, get_job_store
 
 NOW = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
@@ -172,7 +179,7 @@ def test_visitor_ip():
     assert visitor_ip(request_from("203.0.113.7", "1.1.1.1"), trusted_proxy_hops=0) == "203.0.113.7"
     assert visitor_ip(request_from("10.0.0.5", "1.1.1.1, 203.0.113.7"), 1) == "203.0.113.7"
     assert visitor_ip(request_from("10.0.0.5", "203.0.113.7, 10.0.0.9"), 2) == "203.0.113.7"
-    assert visitor_ip(request_from("10.0.0.5"), 1) == "10.0.0.5"  # header missing
+    assert visitor_ip(request_from("10.0.0.5"), 1) == UNKNOWN_VISITOR  # header missing
 
 
 def test_visitor_hash_is_private_and_stable():
@@ -200,3 +207,41 @@ def test_client_ip_diagnostic_is_off_by_default_and_logs_when_switched_on(caplog
     client = client_with(JobStore(), settings=on, host="10.0.0.5")
     check(client, headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.7"})
     assert "chosen=203.0.113.7" in caplog.text
+
+
+# The chain measured on Render: what the visitor sent, then Cloudflare's view of the visitor,
+# then Cloudflare's address, then Render's internal address. (Documentation-only addresses.)
+RENDER_CHAIN = "6.6.6.6, 203.0.113.7, 162.158.235.79, 10.28.62.74"
+
+
+def request_with(headers: dict[str, str], host: str = "10.237.24.72") -> Request:
+    raw = [(k.lower().encode(), v.encode()) for k, v in headers.items()]
+    return Request({"type": "http", "client": (host, 1234), "headers": raw})
+
+
+def test_on_render_the_visitor_is_third_from_the_end():
+    assert visitor_ip(request_with({"X-Forwarded-For": RENDER_CHAIN}), 3) == "203.0.113.7"
+
+
+def test_the_edge_networks_own_header_is_preferred():
+    request = request_with({"X-Forwarded-For": RENDER_CHAIN, "CF-Connecting-IP": "198.51.100.4"})
+    assert visitor_ip(request, 3, "cf-connecting-ip") == "198.51.100.4"
+
+
+def test_a_missing_or_garbled_edge_header_falls_back_to_counting():
+    request = request_with({"X-Forwarded-For": RENDER_CHAIN, "CF-Connecting-IP": "not-an-ip"})
+    assert visitor_ip(request, 3, "cf-connecting-ip") == "203.0.113.7"
+    request = request_with({"X-Forwarded-For": RENDER_CHAIN})
+    assert visitor_ip(request, 3, "cf-connecting-ip") == "203.0.113.7"
+
+
+def test_never_falls_back_to_something_a_visitor_could_fake():
+    # Too few entries, or junk where the address should be: a shared "unknown", never the
+    # connection address (a server told to trust forwarded headers may have rewritten it).
+    assert visitor_ip(request_with({"X-Forwarded-For": "127.0.0.1"}, host="127.0.0.1"), 3) == (
+        UNKNOWN_VISITOR
+    )
+    assert visitor_ip(request_with({"X-Forwarded-For": "junk, 1.1.1.1, 2.2.2.2"}), 3) == (
+        UNKNOWN_VISITOR
+    )
+    assert is_local(UNKNOWN_VISITOR) is False

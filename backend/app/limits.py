@@ -33,21 +33,40 @@ class LimitReached(Exception):
         self.retry_after_seconds = retry_after_seconds
 
 
-def visitor_ip(request: Request, trusted_proxy_hops: int) -> str:
+# Used when we're behind proxies but can't find a trustworthy address: never "local", and
+# never an address the visitor wrote, so it can't be used to dodge the limit.
+UNKNOWN_VISITOR = "unknown"
+
+
+def visitor_ip(request: Request, trusted_proxy_hops: int, client_ip_header: str = "") -> str:
     """The visitor's IP address.
 
-    With no proxy in front (local development) it's the connection's address. Behind a
-    hosting proxy, the proxy adds the real address to the END of X-Forwarded-For; anything
-    earlier in that header was written by the visitor and could be faked, so it is ignored.
+    1. client_ip_header (e.g. "cf-connecting-ip"): a header the host's edge network sets
+       itself, overwriting anything the visitor sent. The most reliable source when present.
+    2. trusted_proxy_hops: each proxy adds the address it received from to the END of
+       X-Forwarded-For, so the visitor is that many entries from the end. Anything earlier
+       was written by the visitor and could be faked, so it is ignored.
+    3. No proxies (local development): the connection's own address.
     """
-    direct = request.client.host if request.client else ""
+    if client_ip_header:
+        value = request.headers.get(client_ip_header, "").strip()
+        if _is_ip(value):
+            return value
     if trusted_proxy_hops <= 0:
-        return direct
+        return request.client.host if request.client else UNKNOWN_VISITOR
     forwarded = [part.strip() for part in request.headers.get("x-forwarded-for", "").split(",")]
     forwarded = [part for part in forwarded if part]
-    if len(forwarded) < trusted_proxy_hops:
-        return direct
+    if len(forwarded) < trusted_proxy_hops or not _is_ip(forwarded[-trusted_proxy_hops]):
+        return UNKNOWN_VISITOR
     return forwarded[-trusted_proxy_hops]
+
+
+def _is_ip(value: str) -> bool:
+    try:
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return True
 
 
 def is_local(ip: str) -> bool:

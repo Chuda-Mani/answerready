@@ -94,13 +94,17 @@ async def start_audit(
     except BlockedURLError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    ip = visitor_ip(http_request, settings.trusted_proxy_hops)
+    ip = visitor_ip(http_request, settings.trusted_proxy_hops, settings.client_ip_header)
     visitor = visitor_hash(ip, settings.visitor_hash_secret)
     if settings.debug_client_ip:  # switched on only briefly, to verify a new deploy
         logger.info(
-            "client-ip check: connection=%s x-forwarded-for=%r chosen=%s",
+            "client-ip check: connection=%s x-forwarded-for=%r cf-connecting-ip=%r "
+            "true-client-ip=%r x-real-ip=%r chosen=%s",
             http_request.client.host if http_request.client else None,
             http_request.headers.get("x-forwarded-for"),
+            http_request.headers.get("cf-connecting-ip"),
+            http_request.headers.get("true-client-ip"),
+            http_request.headers.get("x-real-ip"),
             ip,
         )
     if not is_local(ip):  # never limit the developer's own computer
