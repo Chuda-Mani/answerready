@@ -151,7 +151,8 @@ async def test_found_robots_file():
     requested = []
 
     def handler(request):
-        requested.append(str(request.url))
+        # The connection goes to the checked IP; the site's name travels in the Host header.
+        requested.append(f"{request.url.scheme}://{request.headers['host']}{request.url.path}")
         return httpx.Response(200, text="User-agent: GPTBot\nDisallow: /\n")
 
     report = await run_check(handler)

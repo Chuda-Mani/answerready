@@ -134,7 +134,7 @@ async def test_unknown_host_gives_friendly_error():
 @pytest.mark.anyio
 async def test_redirect_is_followed():
     def handler(request):
-        if request.url.host == "example.com":
+        if request.headers["host"] == "example.com":
             return httpx.Response(301, headers={"location": "https://www.example.com/home"})
         return httpx.Response(200, text="welcome")
 
@@ -148,7 +148,7 @@ async def test_redirect_is_followed():
 @pytest.mark.anyio
 async def test_redirect_to_private_address_is_blocked():
     def handler(request):
-        if request.url.host == "example.com":
+        if request.headers["host"] == "example.com":
             return httpx.Response(302, headers={"location": "http://internal.test/admin"})
         raise AssertionError("must not follow a redirect into a private network")
 
@@ -211,3 +211,49 @@ async def test_connection_failure_gives_friendly_error():
     async with fake_web(handler) as client:
         with pytest.raises(FetchError, match="Could not connect"):
             await fetch_url("example.com", client=client, resolver=fake_resolver)
+
+
+# ---------- DNS rebinding: connect to the address we checked ----------
+
+
+@pytest.mark.anyio
+async def test_connection_goes_to_the_checked_ip_not_a_second_lookup():
+    seen = []
+    lookups = []
+
+    async def rebinding_resolver(host):
+        # A malicious DNS server: public the first time, internal every time after.
+        lookups.append(host)
+        return ["93.184.216.34"] if len(lookups) == 1 else ["127.0.0.1"]
+
+    def handler(request):
+        seen.append(
+            (request.url.host, request.headers["host"], request.extensions.get("sni_hostname"))
+        )
+        return httpx.Response(200, text="hello")
+
+    async with fake_web(handler) as client:
+        result = await fetch_url(
+            "https://example.com/page", client=client, resolver=rebinding_resolver
+        )
+
+    assert result.text == "hello"
+    assert result.url == "https://example.com/page"  # reports still show the real name
+    assert seen == [("93.184.216.34", "example.com", "example.com")]
+    assert lookups == ["example.com"]  # looked up once; nothing asks DNS a second time
+
+
+def test_pinning_keeps_port_path_and_query_and_prefers_ipv4():
+    url, headers, extensions = fetcher.pin_to_ip(
+        "https://shop.example:443/a/b?x=1", ["2606:2800:220:1::1", "93.184.216.34"]
+    )
+    assert url == "https://93.184.216.34:443/a/b?x=1"
+    assert headers == {"Host": "shop.example:443"}
+    assert extensions == {"sni_hostname": "shop.example"}
+
+
+def test_pinning_ipv6_only_and_plain_http():
+    url, headers, extensions = fetcher.pin_to_ip("http://shop.example/", ["2606:2800:220:1::1"])
+    assert url == "http://[2606:2800:220:1::1]/"
+    assert headers == {"Host": "shop.example"}
+    assert extensions == {}  # no HTTPS name for plain http

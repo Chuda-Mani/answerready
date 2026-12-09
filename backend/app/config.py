@@ -41,6 +41,8 @@ class Settings:
     visitor_hash_secret: str = ""
     # How many proxies in front of the backend add to X-Forwarded-For (0 = none, e.g. local).
     trusted_proxy_hops: int = 0
+    # Deploy check only: log how the visitor address was worked out (DEBUG_CLIENT_IP=1).
+    debug_client_ip: bool = False
 
     def __repr__(self) -> str:  # never show keys, even when debugging
         return (
@@ -84,4 +86,5 @@ def get_settings() -> Settings:
         free_checks_per_day=_env_int("FREE_CHECKS_PER_DAY", DEFAULT_FREE_CHECKS_PER_DAY),
         visitor_hash_secret=_env("VISITOR_HASH_SECRET"),
         trusted_proxy_hops=_env_int("TRUSTED_PROXY_HOPS", 0),
+        debug_client_ip=_env("DEBUG_CLIENT_IP") == "1",
     )

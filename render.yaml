@@ -1,0 +1,35 @@
+# Render Blueprint: how Render builds and runs the AnswerReady backend.
+# Render dashboard -> New -> Blueprint -> pick this repo. Values marked "sync: false" are
+# secrets: Render asks for them once in its dashboard; they are never stored in this file.
+services:
+  - type: web
+    name: answerready-api
+    runtime: python
+    region: singapore          # close to the database (Mumbai) and to visitors in India
+    plan: free                 # sleeps after 15 minutes idle; the website says "waking up"
+    branch: main
+    rootDir: backend           # only changes in backend/ redeploy it
+    buildCommand: pip install .
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      # AI (step 3)
+      - key: GROQ_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      # Database (step 5)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_KEY
+        sync: false
+      # The live website's address, e.g. https://answerready.vercel.app (set after Vercel)
+      - key: ALLOWED_ORIGINS
+        sync: false
+      # Daily limit (step 5d)
+      - key: FREE_CHECKS_PER_DAY
+        value: "3"
+      - key: VISITOR_HASH_SECRET
+        generateValue: true    # Render creates a long random secret; nobody needs to see it
+      - key: TRUSTED_PROXY_HOPS
+        value: "1"             # Render's proxy adds the visitor's address at the end

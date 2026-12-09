@@ -16,11 +16,16 @@ export function quickCheck(raw: string): string | null {
   return null;
 }
 
+const WAKING_AFTER_MS = 4000;
+
 export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
   const router = useRouter();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The free server sleeps when nobody has used it for a while and takes up to a minute to
+  // wake. If starting takes longer than a moment, say so instead of looking stuck.
+  const [waking, setWaking] = useState(false);
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -31,12 +36,16 @@ export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
     }
     setError(null);
     setBusy(true);
+    const wakingTimer = setTimeout(() => setWaking(true), WAKING_AFTER_MS);
     try {
       const job = await startAudit(url.trim());
       router.push(`/check/${job.id}`);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
       setBusy(false);
+    } finally {
+      clearTimeout(wakingTimer);
+      setWaking(false);
     }
   }
 
@@ -90,7 +99,10 @@ export function UrlForm({ autoFocus = false }: { autoFocus?: boolean }) {
         role={error ? "alert" : undefined}
         className={`mt-3 min-h-6 text-sm ${error ? "font-medium text-bad" : "text-muted"}`}
       >
-        {error ?? "Free · no sign-up · takes about 15 seconds"}
+        {error ??
+          (waking
+            ? "Waking up our server… the first check after a quiet spell can take up to a minute."
+            : "Free · no sign-up · takes about 15 seconds")}
       </p>
     </form>
   );

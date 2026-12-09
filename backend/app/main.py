@@ -5,6 +5,7 @@ Run locally (from the backend/ folder):
 Then open http://127.0.0.1:8000/docs to try the API in the browser.
 """
 
+import logging
 import re
 from functools import partial
 from typing import Annotated
@@ -42,6 +43,9 @@ app.add_middleware(
 
 # Saves checks to Supabase when SUPABASE_URL and SUPABASE_KEY are set; memory only otherwise.
 job_store = JobStore(db=ReportDB.from_settings(get_settings()))
+
+# Uvicorn's own logger, so INFO messages show in the host's logs.
+logger = logging.getLogger("uvicorn.error")
 
 JOB_ID = re.compile(r"[0-9a-f]{32}")  # what store.create makes; anything else can't exist
 
@@ -92,6 +96,13 @@ async def start_audit(
 
     ip = visitor_ip(http_request, settings.trusted_proxy_hops)
     visitor = visitor_hash(ip, settings.visitor_hash_secret)
+    if settings.debug_client_ip:  # switched on only briefly, to verify a new deploy
+        logger.info(
+            "client-ip check: connection=%s x-forwarded-for=%r chosen=%s",
+            http_request.client.host if http_request.client else None,
+            http_request.headers.get("x-forwarded-for"),
+            ip,
+        )
     if not is_local(ip):  # never limit the developer's own computer
         try:
             check_allowed(await store.recent_starts(visitor), settings.free_checks_per_day)

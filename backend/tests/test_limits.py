@@ -189,3 +189,14 @@ def test_visitor_hash_is_private_and_stable():
 )
 def test_is_local(ip, local):
     assert is_local(ip) is local
+
+
+def test_client_ip_diagnostic_is_off_by_default_and_logs_when_switched_on(caplog):
+    caplog.set_level("INFO", logger="uvicorn.error")
+    client = client_with(JobStore(), settings=Settings(trusted_proxy_hops=1), host="10.0.0.5")
+    check(client, headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.7"})
+    assert "client-ip check" not in caplog.text
+    on = Settings(trusted_proxy_hops=1, debug_client_ip=True)
+    client = client_with(JobStore(), settings=on, host="10.0.0.5")
+    check(client, headers={"X-Forwarded-For": "1.2.3.4, 203.0.113.7"})
+    assert "chosen=203.0.113.7" in caplog.text

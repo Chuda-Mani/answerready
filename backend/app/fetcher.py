@@ -9,13 +9,12 @@ fetches it. So this module is careful:
   (this attack is called SSRF: Server-Side Request Forgery)
 - follows at most MAX_REDIRECTS redirects and re-checks every new address
 - stops reading after MAX_BYTES, and gives up after TOTAL_TIMEOUT seconds
+- connects to the exact IP address it checked ("pinning"). Otherwise the
+  connection would look the name up a second time, and a malicious DNS server
+  could answer with an internal address then ("DNS rebinding"). The site still
+  gets its own name in the Host header and in HTTPS (SNI + certificate check).
 
 It only downloads bytes. It never runs scripts from the page.
-
-Known gap (to harden before launch): we check the IP address, then httpx looks
-the name up again when it connects. A malicious DNS server could answer
-differently the second time ("DNS rebinding"). Fix later by connecting to the
-checked IP directly.
 """
 
 from __future__ import annotations
@@ -25,7 +24,7 @@ import ipaddress
 import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
@@ -110,8 +109,8 @@ async def resolve_host(host: str) -> list[str]:
     return sorted({info[4][0] for info in infos})
 
 
-async def check_url_is_public(url: str, resolver: Resolver) -> None:
-    """Raise BlockedURLError unless every IP address of the host is public."""
+async def check_url_is_public(url: str, resolver: Resolver) -> list[str]:
+    """The host's IP addresses, checked. Raises BlockedURLError unless every one is public."""
     host = urlsplit(url).hostname or ""
     addresses = await resolver(host)
     if not addresses:
@@ -121,6 +120,21 @@ async def check_url_is_public(url: str, resolver: Resolver) -> None:
             raise BlockedURLError(
                 "That address points to a private or internal network, so it can't be checked."
             )
+    return addresses
+
+
+def pin_to_ip(url: str, addresses: list[str]) -> tuple[str, dict[str, str], dict[str, str]]:
+    """The URL rewritten to connect to a checked IP, plus the Host header and the HTTPS name
+    (SNI) that keep the request looking exactly like one to the original name.
+    IPv4 is preferred: many servers (including some hosting plans) can't reach IPv6."""
+    parts = urlsplit(url)
+    ip = next((a for a in addresses if ipaddress.ip_address(a).version == 4), addresses[0])
+    ip_host = f"[{ip}]" if ipaddress.ip_address(ip).version == 6 else ip
+    port = f":{parts.port}" if parts.port else ""
+    pinned = urlunsplit(parts._replace(netloc=f"{ip_host}{port}"))
+    headers = {"Host": f"{parts.hostname}{port}"}
+    extensions = {"sni_hostname": parts.hostname} if parts.scheme == "https" else {}
+    return pinned, headers, extensions
 
 
 def make_client() -> httpx.AsyncClient:
@@ -157,10 +171,15 @@ async def _fetch_following_redirects(
 ) -> FetchResult:
     # We follow redirects ourselves (not httpx) so we can check each new address.
     for _ in range(MAX_REDIRECTS + 1):
-        await check_url_is_public(url, resolver)
+        addresses = await check_url_is_public(url, resolver)
+        pinned, host_header, extensions = pin_to_ip(url, addresses)
         try:
             async with client.stream(
-                "GET", url, headers={"User-Agent": USER_AGENT}, follow_redirects=False
+                "GET",
+                pinned,
+                headers={"User-Agent": USER_AGENT, **host_header},
+                extensions=extensions,
+                follow_redirects=False,
             ) as response:
                 if response.is_redirect:
                     location = response.headers.get("location")
