@@ -6,6 +6,7 @@
 
 export const SITE_URL = "https://www.readmysite.in";
 export const SITE_NAME = "ReadMySite";
+export const CONTACT_EMAIL = "hello@readmysite.in";
 export const SITE_SUMMARY =
   "ReadMySite is a free AI visibility checker. It reads your website the way AI tools do, " +
   "gives it an AI readiness score out of 100, and writes ready-to-paste fixes.";
@@ -71,6 +72,8 @@ export function homepageJsonLd() {
         url: `${SITE_URL}/`,
         logo: `${SITE_URL}/icon.svg`,
         slogan: "Be the answer.",
+        email: CONTACT_EMAIL,
+        contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONTACT_EMAIL },
         description: SITE_SUMMARY,
         founder: { "@type": "Person", name: "Chuda Mani Kakarla" },
         sameAs: ["https://github.com/Chuda-Mani/answerready"],

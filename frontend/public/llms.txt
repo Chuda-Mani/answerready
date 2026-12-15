@@ -9,4 +9,5 @@ Personal websites and portfolios are detected and scored on what matters for a p
 ## Key pages
 
 - [Free AI visibility check](https://www.readmysite.in/): paste a website address to get the score, the issues and the fixes
+- [Contact](mailto:hello@readmysite.in): hello@readmysite.in
 - [How the score is calculated](https://github.com/Chuda-Mani/answerready/blob/main/docs/SCORING.md): every rule and weight, with a version history

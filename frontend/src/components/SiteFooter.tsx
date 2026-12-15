@@ -1,4 +1,5 @@
 import { LogoMark } from "@/components/Logo";
+import { CONTACT_EMAIL } from "@/lib/site";
 
 export function SiteFooter() {
   return (
@@ -11,9 +12,12 @@ export function SiteFooter() {
           </span>
         </span>
         <span>Scores measure readiness for AI tools, not rankings.</span>
+        <a href={`mailto:${CONTACT_EMAIL}`} className="ml-auto transition hover:text-ink">
+          {CONTACT_EMAIL}
+        </a>
         <a
           href="https://github.com/Chuda-Mani/answerready"
-          className="ml-auto transition hover:text-ink"
+          className="transition hover:text-ink"
           target="_blank"
           rel="noreferrer"
         >
