@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { LogoMark } from "@/components/Logo";
 import { CONTACT_EMAIL } from "@/lib/site";
 
@@ -12,7 +14,10 @@ export function SiteFooter() {
           </span>
         </span>
         <span>Scores measure readiness for AI tools, not rankings.</span>
-        <a href={`mailto:${CONTACT_EMAIL}`} className="ml-auto transition hover:text-ink">
+        <Link href="/privacy" className="ml-auto transition hover:text-ink">
+          Privacy
+        </Link>
+        <a href={`mailto:${CONTACT_EMAIL}`} className="transition hover:text-ink">
           {CONTACT_EMAIL}
         </a>
         <a

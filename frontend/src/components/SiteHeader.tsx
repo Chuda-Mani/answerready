@@ -11,15 +11,15 @@ export function SiteHeader() {
           <Logo />
         </Link>
         <nav aria-label="Site" className="hidden gap-6 text-sm font-medium text-muted md:flex">
-          <a href="#how-it-works" className="transition hover:text-ink">
+          <Link href="/#how-it-works" className="transition hover:text-ink">
             How it works
-          </a>
-          <a href="#what-we-check" className="transition hover:text-ink">
+          </Link>
+          <Link href="/#what-we-check" className="transition hover:text-ink">
             What we check
-          </a>
-          <a href="#faq" className="transition hover:text-ink">
+          </Link>
+          <Link href="/#faq" className="transition hover:text-ink">
             FAQ
-          </a>
+          </Link>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />

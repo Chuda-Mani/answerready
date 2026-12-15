@@ -12,6 +12,7 @@
  */
 
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { type FormEvent, useState } from "react";
 
 import { CountUp } from "@/components/CountUp";
@@ -480,7 +481,13 @@ function UnlockPanel({
                 onChange={(event) => setAgreed(event.target.checked)}
                 className="mt-0.5 size-4 shrink-0 cursor-pointer accent-[#c8431a]"
               />
-              <span>{consentText}</span>
+              <span>
+                {consentText}{" "}
+                {/* New tab, so the visitor's report stays open. */}
+                <Link href="/privacy" target="_blank" className="font-medium text-accent underline-offset-2 hover:underline">
+                  Privacy policy
+                </Link>
+              </span>
             </label>
             <AnimatePresence>
               {error && (
