@@ -243,12 +243,35 @@ def test_online_business_is_not_asked_for_address_or_hours():
     assert report.score == 100
 
 
-def test_online_business_missing_phone():
+def test_online_business_with_no_way_to_contact():
     online = BusinessInfo("Organization", name="Acme Software", url=URL)
     report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=online)])
     business_issue = issue(report, "business")
     assert business_issue.points == 3
-    assert business_issue.detail == "Your business schema doesn't include your phone number."
+    assert business_issue.detail == (
+        "Your business schema doesn't include your contact details (phone or email)."
+    )
+
+
+@pytest.mark.parametrize(
+    "contact",
+    [{"telephone": "123"}, {"email": "hi@acme.example"}, {"contact_point": True}],
+)
+def test_online_business_may_give_phone_email_or_contact_point(contact):
+    # v3.3: many online businesses have no phone line; any way to reach them counts.
+    online = BusinessInfo("Organization", name="Acme Software", url=URL, **contact)
+    report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=online)])
+    assert report.score == 100
+
+
+def test_local_business_still_needs_a_phone():
+    local = BusinessInfo(
+        "Plumber", "Acme Plumbing", "4 MG Road", "", "Mo-Su", URL, email="hi@acme.example"
+    )
+    report = with_changes(schemas=[StructuredDataReport(faq=THREE_FAQS, business=local)])
+    assert issue(report, "business").detail == (
+        "Your business schema doesn't include your phone number."
+    )
 
 
 def test_no_schema_at_all_earns_no_schema_points():
@@ -279,7 +302,7 @@ def test_grades():
 
 def test_report_carries_scoring_version_and_how_we_score_text():
     report = score(perfect_inputs())
-    assert report.version == SCORING_VERSION == "3.2"
+    assert report.version == SCORING_VERSION == "3.3"
     assert "not a ranking" in HOW_WE_SCORE["business"][0]
     assert "Profile details" in " ".join(HOW_WE_SCORE["personal"])
 
@@ -330,3 +353,48 @@ def test_same_question_in_heading_and_schema_counts_once():
     schema = StructuredDataReport(faq=[FaqItem("do you  work at night?", "Yes.")])
     report = compute_score([page], [schema], robots(), llms())
     assert report.page_questions == ["Do you work at night?"]
+
+
+# ---------- answer in the meta description only (v3.3) ----------
+
+STORY_FIRST = """<html><head><title>Acme Plumbing | 24-hour Plumber in Pune</title>
+<meta name="description" content="Acme Plumbing is a 24-hour plumber in Pune. Call us any time.">
+</head><body><h1>Acme Plumbing</h1>
+<p>Grow without limits, every single day of the week, all year long.</p>
+<h2>Do you work at night?</h2><p>Yes.</p><h2>How much is a call-out?</h2><p>From 500.</p>
+<h2>Do you fix water heaters?</h2><p>Yes.</p><h2>Which areas do you cover?</h2><p>Pune.</p>
+<h2>Can I book online?</h2><p>Yes.</p></body></html>"""
+
+
+def test_answer_only_in_meta_description_earns_half():
+    report = with_changes(pages=[parse_html(STORY_FIRST, URL)])
+    answer_issue = issue(report, "answer")
+    assert answer_issue.points == 10
+    assert report.answer_first.description_sentence == "Acme Plumbing is a 24-hour plumber in Pune."
+    assert "search description says it" in answer_issue.detail
+    assert report.score == 90
+
+
+def test_answer_on_the_page_beats_the_description():
+    report = score(perfect_inputs())
+    assert report.answer_first.description_sentence == ""
+    assert not any(i.id == "answer" for i in report.issues)
+
+
+def test_description_about_something_else_does_not_count():
+    html = STORY_FIRST.replace(
+        "Acme Plumbing is a 24-hour plumber in Pune.", "Water is a precious resource."
+    )
+    report = with_changes(pages=[parse_html(html, URL)])
+    assert issue(report, "answer").points == 20
+
+
+# ---------- page titles: too long is half a problem (v3.3) ----------
+
+
+def test_too_long_title_keeps_half_credit():
+    long_title = "Acme Plumbing | 24-hour Plumber in Pune for Leaks, Heaters and Drains"
+    html = PERFECT_HTML.replace("Acme Plumbing | 24-hour Plumber in Pune", long_title)
+    report = with_changes(pages=[parse_html(html, URL)])
+    assert len(long_title) > 65
+    assert issue(report, "titles").points == 5

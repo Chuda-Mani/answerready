@@ -129,6 +129,15 @@ def _meta_content(soup: BeautifulSoup, name: str) -> str:
     return ""
 
 
+def page_key(url: str) -> str:
+    """One spelling per page, so "https://site.com" and "https://site.com/" (or
+    "https://site.com/#top") count as the same page and are never read twice."""
+    parts = urlsplit(urldefrag(url).url)
+    path = parts.path or "/"
+    query = f"?{parts.query}" if parts.query else ""
+    return f"{parts.scheme}://{(parts.hostname or '').lower()}{path}{query}"
+
+
 def same_site(host_a: str, host_b: str) -> bool:
     """example.com and www.example.com count as the same site."""
     return host_a.removeprefix("www.") == host_b.removeprefix("www.")
@@ -137,7 +146,7 @@ def same_site(host_a: str, host_b: str) -> bool:
 def _internal_links(soup: BeautifulSoup, page_url: str) -> list[str]:
     """Unique links to other pages on the same site, in the order they appear."""
     page_host = urlsplit(page_url).hostname or ""
-    page_itself = urldefrag(page_url).url
+    page_itself = page_key(page_url)
     links: list[str] = []
     seen: set[str] = set()
 
@@ -153,9 +162,10 @@ def _internal_links(soup: BeautifulSoup, page_url: str) -> list[str]:
             continue
         if parts.path.lower().endswith(NON_PAGE_EXTENSIONS):
             continue
-        if absolute == page_itself or absolute in seen:
+        key = page_key(absolute)
+        if key == page_itself or key in seen:
             continue
-        seen.add(absolute)
+        seen.add(key)
         links.append(absolute)
     return links
 

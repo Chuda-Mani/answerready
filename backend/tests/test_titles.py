@@ -47,3 +47,14 @@ def test_no_pages():
     report = check_titles([])
     assert report.pages == []
     assert report.share_good == 0.0
+
+
+def test_too_long_title_gets_half_credit():
+    pages = [
+        ParsedPage(url="https://a.example/", title="Acme Plumbing | Plumber in Pune"),
+        ParsedPage(url="https://a.example/x", title="Acme Plumbing " + "really " * 10 + "long"),
+        ParsedPage(url="https://a.example/y", title="Home"),
+    ]
+    report = check_titles(pages)
+    assert [p.credit for p in report.pages] == [1.0, 0.5, 0.0]
+    assert report.credit == 1.5

@@ -10,7 +10,8 @@ Problems we flag per page:
 - missing    no title at all
 - generic    a title like "Home" or "Contact Us" that says nothing about the business
 - too_short  fewer than 3 words
-- too_long   over 65 characters (search results cut it off)
+- too_long   over 65 characters (search results cut it off). Half a problem: AI tools
+             still read the whole title, so such a page keeps half its credit.
 - duplicate  the same title on more than one page
 """
 
@@ -43,6 +44,13 @@ class PageTitle:
     def is_good(self) -> bool:
         return not self.problems
 
+    @property
+    def credit(self) -> float:
+        """1 for a good title, 0.5 if its only problem is length, else 0."""
+        if not self.problems:
+            return 1.0
+        return 0.5 if self.problems == ["too_long"] else 0.0
+
 
 @dataclass
 class TitleReport:
@@ -51,6 +59,11 @@ class TitleReport:
     @property
     def good_count(self) -> int:
         return sum(p.is_good for p in self.pages)
+
+    @property
+    def credit(self) -> float:
+        """Sum of the pages' credits (a too-long title counts half)."""
+        return sum(p.credit for p in self.pages)
 
     @property
     def share_good(self) -> float:

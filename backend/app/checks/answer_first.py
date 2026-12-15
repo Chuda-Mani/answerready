@@ -17,6 +17,11 @@ would wrongly count as the site's answer.
 
 On personal sites (portfolios), a first-person introduction also counts:
 "Hi, I'm Priya Sharma, a UX designer in Pune." or "I build data pipelines for startups."
+
+Second chance: if the page text has no early answer, we read the homepage's meta
+description (the summary search results show under the title). Search engines and AI
+search tools see it, so an answer there earns half points (see app/scoring.py). The page
+text still matters more: most AI answers quote what's written on the page itself.
 """
 
 from __future__ import annotations
@@ -71,6 +76,7 @@ FIRST_PERSON_ANSWER = re.compile(
 class AnswerFirstReport:
     words_before_answer: int | None  # None = no direct answer sentence found at all
     answer_sentence: str = ""
+    description_sentence: str = ""  # the answer found in the meta description, if used
 
     @property
     def is_answer_first(self) -> bool:
@@ -149,3 +155,17 @@ def check_answer_first(
                 return AnswerFirstReport(words_so_far, sentence.strip())
             words_so_far += len(sentence.split())
     return AnswerFirstReport(None)
+
+
+def description_answer(
+    page: ParsedPage, names: list[str] | None = None, *, first_person: bool = False
+) -> str:
+    """The first direct answer in the homepage's meta description, or ''."""
+    for sentence in SENTENCE_END.split(page.meta_description):
+        sentence = sentence.strip()
+        if first_person and is_direct_answer(sentence, first_person=True):
+            if FIRST_PERSON_ANSWER.match(sentence):
+                return sentence
+        if is_direct_answer(sentence) and is_about_business(sentence, names or []):
+            return sentence
+    return ""

@@ -158,3 +158,62 @@ def test_broken_and_empty_blocks_never_crash():
     assert report.broken_json_ld_blocks == 1
     assert report.business.type == "Organization"
     assert check_structured_data("", URL).types == []
+
+
+# ---------- items linked by "@id" (v3.3) ----------
+
+
+def test_faq_questions_linked_by_id_are_followed():
+    # Yoast, Rank Math and Stripe write FAQs this way: the FAQPage only points to its questions.
+    graph = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": ["WebPage", "FAQPage"],
+                "@id": "https://a.example/#webpage",
+                "mainEntity": [{"@id": "#q1"}, {"@id": "#q2"}, {"@id": "#missing"}],
+            },
+            {
+                "@type": "Question",
+                "@id": "#q1",
+                "name": "Do you deliver?",
+                "acceptedAnswer": {"@id": "#a1"},
+            },
+            {"@type": "Answer", "@id": "#a1", "text": "Yes, across Pune."},
+            {
+                "@type": "Question",
+                "@id": "#q2",
+                "name": "Are you open on Sundays?",
+                "acceptedAnswer": {"@type": "Answer", "text": "Yes, 10 to 4."},
+            },
+        ],
+    }
+    report = check_json_ld(graph)
+    assert [(f.question, f.answer) for f in report.faq] == [
+        ("Do you deliver?", "Yes, across Pune."),
+        ("Are you open on Sundays?", "Yes, 10 to 4."),
+    ]
+
+
+def test_profile_page_person_linked_by_id():
+    graph = {
+        "@graph": [
+            {"@type": "ProfilePage", "mainEntity": {"@id": "#me"}},
+            {"@type": "Person", "@id": "#me", "name": "Priya Sharma", "jobTitle": "Designer"},
+        ]
+    }
+    assert check_json_ld(graph).person.name == "Priya Sharma"
+
+
+def test_business_email_and_contact_point_are_read():
+    report = check_json_ld(
+        {
+            "@type": "Organization",
+            "name": "Acme",
+            "email": "mailto:hi@acme.example",
+            "contactPoint": {"@type": "ContactPoint", "contactType": "support"},
+        }
+    )
+    assert report.business.email == "hi@acme.example"
+    assert report.business.contact_point is True
+    assert report.business.missing_fields == ["url"]

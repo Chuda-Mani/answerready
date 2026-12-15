@@ -1,6 +1,6 @@
 # How the ReadMySite score works
 
-**Scoring rules version 3.2** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.2"`)
+**Scoring rules version 3.3** · in code: `backend/app/scoring.py` (`SCORING_VERSION = "3.3"`)
 
 ## What the score means
 
@@ -107,6 +107,8 @@ Read from the site's `robots.txt` file and the homepage's robots meta tag.
 - llms.txt is new and no large AI company has confirmed it reads it, so it weighs little.
 - A server that answers `/llms.txt` with its normal HTML "not found" page counts as missing.
 - Schema is read in both JSON-LD and microdata formats. One broken block never hides the others.
+- Items that point to each other by `@id` are followed: a FAQPage whose questions are only
+  `{"@id": "#q1"}` links (as Yoast, Rank Math and many large sites write them) counts in full.
 
 ### 3. Answer-first content (20): how quickly does the homepage say what it is?
 
@@ -118,6 +120,11 @@ We count the words a visitor reads before the first **direct answer** sentence.
 | 61–120 | 12 |
 | 121–200 | 6 |
 | over 200, or none found | 0 (High) |
+| none in the first 120 words, but the **meta description** has one | 10 (High) |
+
+The meta description (the summary under your title in search results) is a second chance:
+search engines and AI search tools see it, so a direct answer there earns half points. The page
+text still counts more, because AI answers mostly quote what is written on the page.
 
 A **direct answer** is a 5–50 word statement (not a question):
 
@@ -139,7 +146,7 @@ specific types such as Dentist, Restaurant, HairSalon, AccountingService).
 |-------|--------|------------------|
 | Has business schema | 5 | High |
 | Details, **local business** (customers visit: Dentist, Restaurant...): name, address, phone, opening hours, website, 2 each | 10 | Medium |
-| Details, **online business** (Organization, Corporation, NGO, OnlineBusiness, OnlineStore): name 4, phone 3, website 3 | 10 | Medium |
+| Details, **online business** (Organization, Corporation, NGO, OnlineBusiness, OnlineStore): name 4, a way to contact (phone, email or ContactPoint) 3, website 3 | 10 | Medium |
 
 Online businesses are not asked for an address or opening hours.
 
@@ -158,7 +165,7 @@ Online businesses are not asked for an address or opening hours.
 | Check | Rule | Points | Severity if lost |
 |-------|------|--------|------------------|
 | **Questions on the pages** | questions a visitor can see, 2 points each, up to 5: headings ending in "?", click-to-open FAQ accordions (`<summary>`), FAQ lists (`<dt>`), and FAQ schema questions that are also shown on the page (questions hidden in code only don't count). The same question in two places counts once. | 10 | Medium |
-| **Good page titles** | 10 × share of pages whose title is present, not generic ("Home", "Contact Us"), 3+ words, at most 65 characters, and not repeated on another page | 10 | Medium |
+| **Good page titles** | 10 × share of pages whose title is present, not generic ("Home", "Contact Us"), 3+ words, at most 65 characters, and not repeated on another page. A title whose only problem is being over 65 characters counts half: search results cut it off, but AI tools still read all of it | 10 | Medium |
 
 **Sections and titles** (personal site):
 
@@ -202,6 +209,7 @@ site are left exactly as they are).
 | 3 | 2026-12-09 | **Two site types**: business and personal site / portfolio, detected by code, with Profile details and Sections replacing business details and question headings for personal sites, and first-person introductions counting as answer-first. Business sites: FAQ schema 17 → 10 (High, no longer Critical), llms.txt 3 → 5, readable schema 5 → 10. AI text made gender-neutral by code. |
 | 3.1 | 2026-12-09 | **Bug fix, same weights**: question coverage counted only headings, so FAQs in click-to-open accordions scored as if they had no questions (a real 21-question FAQ scored about 1). Now also counts accordion and FAQ-list questions, and FAQ schema questions shown on the page. |
 | 3.2 | 2026-12-09 | **Bug fix, same weights**: answer-first only knew a few verbs (offers, provides, helps...), so "Answer Ready makes sure the answer mentions you" or "Acme Plumbing fixes leaks" didn't count. Added everyday verbs (makes, builds, fixes, teaches...); the business name must still come first. Issue "Few questions are answered on your pages" renamed "Not enough question-and-answer sections" so it isn't confused with the AI questions count. |
+| 3.3 | 2026-12-15 | **Fairness fixes after testing 13 real sites, same weights**: (1) the crawler read the homepage twice (`site.com` and `site.com/`), giving almost every site a false "duplicate title"; (2) FAQ questions linked by `@id` (Yoast, Rank Math, Stripe) were not found, so real FAQs scored 0 of 10; (3) online businesses lost points for having no phone number, now any contact (phone, email or ContactPoint) counts; (4) a title that is only too long now keeps half credit; (5) an answer found only in the meta description earns 10 of 20 instead of 0. |
 
 When the rules change: bump `SCORING_VERSION`, add a row here, and mention it in client reports
 so a rule change is never mistaken for the site getting worse.

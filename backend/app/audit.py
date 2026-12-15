@@ -201,6 +201,7 @@ async def run_audit(
             "words_before_answer": report.answer_first.words_before_answer,
             "answer_sentence": report.answer_first.answer_sentence,
             "is_answer_first": report.answer_first.is_answer_first,
+            "description_sentence": report.answer_first.description_sentence,
         },
         "titles": [asdict(t) for t in report.titles.pages],
         "page_questions": report.page_questions,

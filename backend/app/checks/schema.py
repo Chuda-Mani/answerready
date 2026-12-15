@@ -16,6 +16,11 @@ We look for:
   is the page's main subject counts, not an article's author or a company's founder.
 - Broken JSON-LD blocks: typing mistakes that make a block unreadable.
 
+Items can point to each other by "@id" instead of repeating themselves: a FAQPage's
+questions are often just {"@id": "#question-1"}, with the real question elsewhere on the
+page (Yoast and Rank Math, the common WordPress SEO plugins, do this). We follow those
+links, so such FAQs count like any other.
+
 JSON-LD is read one block at a time by our own code, because extruct drops *every*
 JSON-LD block if just one is broken. Microdata is read with extruct.
 """
@@ -52,7 +57,8 @@ BUSINESS_TYPES = {
 BUSINESS_FIELDS = ("name", "address", "telephone", "opening_hours", "url")
 # Types that usually have no shop to visit, so no address or opening hours are expected.
 NON_LOCAL_TYPES = {"Organization", "Corporation", "NGO", "OnlineBusiness", "OnlineStore"}
-ONLINE_FIELDS = ("name", "telephone", "url")
+# Online businesses may be reached by phone, email or a contact point: any one is enough.
+ONLINE_FIELDS = ("name", "contact", "url")
 
 
 @dataclass
@@ -69,6 +75,15 @@ class BusinessInfo:
     telephone: str = ""
     opening_hours: str = ""
     url: str = ""
+    email: str = ""
+    contact_point: bool = False  # has a ContactPoint (support/sales phone or email)
+
+    @property
+    def contact(self) -> str:
+        """Any way to reach the business: phone, email or a ContactPoint."""
+        if self.telephone or self.email:
+            return self.telephone or self.email
+        return "listed (contactPoint)" if self.contact_point else ""
 
     @property
     def is_local(self) -> bool:
@@ -127,22 +142,23 @@ def check_structured_data(html: str, url: str) -> StructuredDataReport:
                 report.types.append(type_name)
 
     all_items = [found for item in top_items for found in _walk(item)]
+    by_id = _id_index(top_items)
     for item in all_items:
         if "FAQPage" in _types(item):
-            report.faq += _faq_items(item)
+            report.faq += _faq_items(item, by_id)
 
     businesses = [_business_info(i) for i in all_items if BUSINESS_TYPES & set(_types(i))]
     if businesses:
         # If there are several, keep the one with the most details filled in.
         report.business = max(businesses, key=lambda b: b.completeness)
 
-    people = [_person_info(p) for p in _main_people(top_items)]
+    people = [_person_info(p) for p in _main_people(top_items, by_id)]
     if people:
         report.person = max(people, key=lambda p: bool(p.name) + bool(p.job_title) + len(p.same_as))
     return report
 
 
-def _main_people(top_items: list[dict]) -> list[dict]:
+def _main_people(top_items: list[dict], by_id: dict[str, dict]) -> list[dict]:
     """Person items that are a page's main subject: top-level, or a ProfilePage's subject."""
     found = []
     for item in top_items:
@@ -153,7 +169,7 @@ def _main_people(top_items: list[dict]) -> list[dict]:
             for key in ("mainEntity", "about"):
                 found += [
                     p
-                    for p in _as_list(item.get(key))
+                    for p in (_resolve(v, by_id) for v in _as_list(item.get(key)))
                     if isinstance(p, dict) and "Person" in _types(p)
                 ]
     return found
@@ -250,19 +266,49 @@ def _text(value) -> str:
     return clean_text(text)
 
 
+def _id_index(top_items: list[dict]) -> dict[str, dict]:
+    """Every full item that has an "@id", so {"@id": "..."} links can be followed."""
+    index: dict[str, dict] = {}
+    for top in top_items:
+        for item in _walk_all(top):
+            item_id = item.get("@id")
+            if isinstance(item_id, str) and len(item) > 1:  # more than just the link itself
+                index.setdefault(item_id, item)
+    return index
+
+
+def _walk_all(value) -> Iterator[dict]:
+    """Every dict, with or without @type (a full item may leave @type out)."""
+    if isinstance(value, dict):
+        yield value
+        for child in value.values():
+            yield from _walk_all(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from _walk_all(child)
+
+
+def _resolve(value, by_id: dict[str, dict]):
+    """{"@id": "#q1"} -> the full item with that @id (if the page has it)."""
+    if isinstance(value, dict) and set(value) == {"@id"}:
+        return by_id.get(str(value["@id"]), value)
+    return value
+
+
 def _as_list(value) -> list:
     if value is None:
         return []
     return value if isinstance(value, list) else [value]
 
 
-def _faq_items(faq_page: dict) -> list[FaqItem]:
+def _faq_items(faq_page: dict, by_id: dict[str, dict]) -> list[FaqItem]:
     items = []
     for question in _as_list(faq_page.get("mainEntity")):
+        question = _resolve(question, by_id)
         if not isinstance(question, dict):
             continue
         q = _text(question.get("name"))
-        a = _text(question.get("acceptedAnswer"))
+        a = _text(_resolve(question.get("acceptedAnswer"), by_id))
         if q and a:  # a question without an answer is no use to AI tools
             items.append(FaqItem(question=q, answer=a))
     return items
@@ -307,4 +353,6 @@ def _business_info(item: dict) -> BusinessInfo:
         telephone=_text(item.get("telephone")),
         opening_hours=_opening_hours(item),
         url=_text(item.get("url")),
+        email=_text(item.get("email")).removeprefix("mailto:"),
+        contact_point=bool(item.get("contactPoint")),
     )

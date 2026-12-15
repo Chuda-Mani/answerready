@@ -630,3 +630,13 @@ Git (from the main `answerready` folder):
   card says "Check your website free at readmysite.in"; consent text uses the new name. Repo folder, GitHub repo,
   Render service and history notes keep the old name. Lesson: check the name for same-market businesses *before*
   building a brand on it.
+- **Scoring v3.3 (fairness audit, same weights).** Ran the checker on 15 real sites (Stripe, HubSpot, Shopify,
+  Notion, Ahrefs, Healthline, Practo, python.org, answerready.co, two portfolios, ...) and compared each result
+  with the page itself. Five unfair results fixed: homepage read twice (`site.com` vs `site.com/`) → false
+  "duplicate title" on nearly every site (new `parser.page_key`); FAQ schema linked by `@id` ignored (Stripe 11 FAQs
+  counted as 0; Yoast/Rank Math use the same pattern); online businesses penalised for no phone (now phone, email
+  or ContactPoint); over-long titles counted as fully bad (now half credit); answer only in the meta description
+  got 0 (now 10/20). Results: Stripe 62 → 88, answerready.co 85 → 92, Practo 52 → 60, others ±1-2. Checked and
+  left as fair: Shopify/Healthline/Practo homepages really never say what they are in the text; Brittany Chiang's
+  portfolio really has no email or contact section. Known limit: a personal *blog* (joshwcomeau.com) is detected
+  as a business; the visitor can re-check it as a personal site. 425 backend tests.

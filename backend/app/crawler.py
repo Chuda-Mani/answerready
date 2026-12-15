@@ -21,7 +21,7 @@ import httpx
 
 from app.checks.robots import RobotsReport, is_allowed
 from app.fetcher import FetchError, FetchResult, Resolver, fetch_url, make_client, resolve_host
-from app.parser import ParsedPage, parse_html, same_site
+from app.parser import ParsedPage, page_key, parse_html, same_site
 
 OUR_BOT = "ReadMySiteBot"
 MAX_EXTRA_PAGES = 15
@@ -128,10 +128,11 @@ async def crawl_site(
             await client.aclose()
 
     pages = [homepage]
-    seen = {homepage.page.url}
+    seen = {page_key(homepage.page.url)}
     for crawled in extra:
-        if crawled and crawled.page.url not in seen:  # two links can redirect to one page
-            seen.add(crawled.page.url)
+        key = page_key(crawled.page.url) if crawled else ""
+        if crawled and key not in seen:  # two links can redirect to one page
+            seen.add(key)
             pages.append(crawled)
     return CrawlResult(
         pages=pages,

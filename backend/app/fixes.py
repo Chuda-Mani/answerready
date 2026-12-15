@@ -154,10 +154,13 @@ def business_schema_fix(
         "@type": schema_type,
         "name": business_name(pages, business),
         "url": (business.url if business and business.url else site_origin(site_url) + "/"),
-        "telephone": (
-            business.telephone if business and business.telephone else "[your phone number]"
-        ),
     }
+    if business and not business.telephone and business.email and not business.is_local:
+        data["email"] = business.email  # online businesses may be reached by email instead
+    else:
+        data["telephone"] = (
+            business.telephone if business and business.telephone else "[your phone number]"
+        )
     if is_local:
         data["address"] = (
             business.address if business and business.address else "[your full address]"

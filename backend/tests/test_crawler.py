@@ -169,3 +169,23 @@ async def test_javascript_built_site_is_flagged():
         lambda path: httpx.Response(200, html=app_shell) if path == "/" else httpx.Response(404)
     )
     assert result.js_warning is True
+
+
+@pytest.mark.anyio
+async def test_homepage_is_not_read_twice():
+    # "https://shop.example" and "https://shop.example/" (or "/#top") are the same page.
+    # Reading it twice used to flag a false "duplicate title" on almost every site.
+    home = HOMEPAGE.replace(
+        '<a href="/a">', '<a href="/">Home</a> <a href="/#top">Top</a> <a href="/a">'
+    )
+
+    def routes(path):
+        return httpx.Response(200, html=home) if path == "/" else default_routes(path)
+
+    result, requested = await crawl(routes=routes, url="https://shop.example")
+    assert titles(result) == [
+        "Acme Shop | Store in Pune",
+        "Page A of Acme Shop",
+        "Page B of Acme Shop",
+    ]
+    assert requested.count("/") == 1

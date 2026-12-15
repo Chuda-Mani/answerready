@@ -6,7 +6,7 @@ tool: no AI company publishes how it picks sources. Plain rules, no AI: the same
 always gets the same score. There is no official standard for this; the weights below are
 our own judgment, written down so anyone can check them (full list: docs/SCORING.md).
 
-Scoring rules version 3.2. Two site types (see app/checks/profile.py), five areas each:
+Scoring rules version 3.3. Two site types (see app/checks/profile.py), five areas each:
 
     Business site                           Personal site / portfolio
     Crawler access     20 (same for both)    search bots 13 (Googlebot 5), not noindex 5,
@@ -16,6 +16,8 @@ Scoring rules version 3.2. Two site types (see app/checks/profile.py), five area
                           readable schema 10
     Answer-first       20 words before the    same, and "Hi, I'm ..." intros count
                           first direct answer
+                          (10 if only the meta
+                          description has it)
     Details            15 business details    profile details: profile links 5, a way to
                           (schema)             contact you 5, Person schema details 5
     Coverage           20 questions on the    key sections (about, work, experience,
@@ -36,7 +38,12 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from app.checks.answer_first import AnswerFirstReport, check_answer_first, name_keys
+from app.checks.answer_first import (
+    AnswerFirstReport,
+    check_answer_first,
+    description_answer,
+    name_keys,
+)
 from app.checks.llms_txt import LlmsTxtReport
 from app.checks.profile import BUSINESS, PERSONAL, SECTION_NAMES, ProfileReport, check_profile
 from app.checks.robots import CrawlerAccess, RobotsReport
@@ -44,7 +51,7 @@ from app.checks.schema import BusinessInfo, PersonInfo, StructuredDataReport
 from app.checks.titles import TitleReport, check_titles
 from app.parser import ParsedPage
 
-SCORING_VERSION = "3.2"
+SCORING_VERSION = "3.3"
 
 _COMMON_START = [
     "This is an AI readiness score: how easy your site makes it for AI tools to read, "
@@ -61,9 +68,10 @@ HOW_WE_SCORE = {
     BUSINESS: [
         *_COMMON_START,
         "Structured data (25): FAQ schema (10), llms.txt (5), readable schema with no errors (10).",
-        "Answer-first content (20): how soon your homepage says what you do.",
-        "Business details (15): business schema with your name, phone and website, plus "
-        "address and hours if customers visit you.",
+        "Answer-first content (20): how soon your homepage says what you do (half points "
+        "if only your search description says it).",
+        "Business details (15): business schema with your name, a phone or email, and "
+        "website, plus address and hours if customers visit you.",
         "Question coverage (20): questions answered on your pages, and clear page titles.",
         *_COMMON_END,
     ],
@@ -71,7 +79,8 @@ HOW_WE_SCORE = {
         *_COMMON_START,
         "Structured data (25): a Person profile schema (10), llms.txt (5), readable schema "
         "with no errors (10).",
-        "Answer-first content (20): how soon your homepage says who you are and what you do.",
+        "Answer-first content (20): how soon your homepage says who you are and what you do "
+        "(half points if only your search description says it).",
         "Profile details (15): links to your professional profiles (5), a way to contact "
         "you (5), and your role, profile links and photo in your Person schema (5).",
         "Sections and titles (20): clear About, Work, Experience, Skills and Contact sections "
@@ -88,9 +97,12 @@ SEARCH_BOT_POINTS = {
     "PerplexityBot": 2,
     "Claude-SearchBot": 2,
 }
+# Answer-first: an answer only in the meta description (not on the page) earns half.
+DESCRIPTION_ANSWER_POINTS = 10
 # Business details: local businesses need address and hours; online-only ones don't.
 LOCAL_FIELD_POINTS = {"name": 2, "address": 2, "telephone": 2, "opening_hours": 2, "url": 2}
-ONLINE_FIELD_POINTS = {"name": 4, "telephone": 3, "url": 3}
+# "contact" = a phone number, email or ContactPoint: online businesses don't all have a phone.
+ONLINE_FIELD_POINTS = {"name": 4, "contact": 3, "url": 3}
 # Person schema details (personal sites): name counts under "Structured data".
 PERSON_FIELD_POINTS = {"job_title": 2, "same_as": 2, "image": 1}
 
@@ -99,6 +111,7 @@ FIELD_NAMES = {
     "name": "business name",
     "address": "address",
     "telephone": "phone number",
+    "contact": "contact details (phone or email)",
     "opening_hours": "opening hours",
     "url": "website address",
 }
@@ -240,8 +253,13 @@ def compute_score(
         names = name_keys(pages[0], known_name)
         answer = check_answer_first(pages[0], names, first_person=personal)
     else:
-        answer = AnswerFirstReport(None)
+        names, answer = [], AnswerFirstReport(None)
     answer_pts = _answer_points(answer.words_before_answer)
+    if answer_pts < DESCRIPTION_ANSWER_POINTS and pages:
+        # Second chance: the answer is in the meta description, not the page text.
+        answer.description_sentence = description_answer(pages[0], names, first_person=personal)
+        if answer.description_sentence:
+            answer_pts = DESCRIPTION_ANSWER_POINTS
     lose(20 - answer_pts, lambda: _answer_issue(answer, personal))
 
     # ----- 4. Details (15) -----
@@ -270,7 +288,7 @@ def compute_score(
         lose(10 - coverage_main, lambda: _questions_issue(len(questions)))
 
     titles = check_titles(pages)
-    title_pts = round(10 * titles.good_count / len(titles.pages)) if titles.pages else 0
+    title_pts = round(10 * titles.credit / len(titles.pages)) if titles.pages else 0
     lose(10 - title_pts, lambda: _titles_issue(titles))
     coverage_pts = coverage_main + title_pts
 
@@ -483,7 +501,13 @@ def _llms_issue(llms: LlmsTxtReport) -> Issue:
 
 
 def _answer_issue(answer: AnswerFirstReport, personal: bool = False) -> Issue:
-    if answer.words_before_answer is None:
+    if answer.description_sentence:
+        detail = (
+            f'Your search description says it ("{answer.description_sentence}"), but the '
+            "page itself doesn't, within its first 60 words. AI tools mostly quote what's "
+            "written on the page, so put a sentence like that near the top."
+        )
+    elif answer.words_before_answer is None:
         if personal:
             detail = (
                 "No sentence near the top of your homepage says who you are and what you do, "

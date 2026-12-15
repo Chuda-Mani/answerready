@@ -96,7 +96,12 @@ export interface AuditResult {
   llms_txt?: { status: string; has_title: boolean; has_summary: boolean; link_count: number };
   business?: BusinessDetails | null;
   schema_types?: string[];
-  answer_first?: { words_before_answer: number | null; answer_sentence: string; is_answer_first: boolean };
+  answer_first?: {
+    words_before_answer: number | null;
+    answer_sentence: string;
+    is_answer_first: boolean;
+    description_sentence?: string; // the answer found only in the meta description
+  };
   titles?: { url: string; title: string; problems: string[] }[];
   questions?: QuestionsSection;
   fixes?: Fix[];
