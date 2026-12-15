@@ -66,12 +66,40 @@ export interface Guide {
 export function getAllGuides(): Guide[] {
   if (!fs.existsSync(GUIDES_DIR)) return [];
   const showDrafts = process.env.SHOW_DRAFTS === "1";
-  return fs
+  const all = fs
     .readdirSync(GUIDES_DIR)
     .filter((file) => file.endsWith(".md"))
-    .map((file) => readGuide(file.replace(/\.md$/, "")))
+    .map((file) => readGuide(file.replace(/\.md$/, "")));
+  assertNoDuplicates(all); // drafts included, so a duplicate is caught before it's published
+  return all
     .filter((guide) => showDrafts || !guide.draft)
     .sort((a, b) => b.date.localeCompare(a.date)); // newest first
+}
+
+/**
+ * No duplicates: the same question may be a guide's title OR another guide's FAQ question,
+ * never both, and never twice. Stops the build with a clear message. (Near-duplicates are
+ * a judgement call: check ideas with "npm run guides:topics" before drafting; docs/GUIDES.md.)
+ */
+function assertNoDuplicates(guides: Guide[]): void {
+  const seen = new Map<string, string>(); // question -> "slug (title|FAQ)"
+  for (const guide of guides) {
+    const questions = [
+      { text: guide.title, where: `${guide.slug} (title)` },
+      ...guide.faq.map((item) => ({ text: item.question, where: `${guide.slug} (FAQ)` })),
+    ];
+    for (const { text, where } of questions) {
+      const key = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const earlier = seen.get(key);
+      if (earlier && earlier.split(" ")[0] !== guide.slug) {
+        throw new Error(
+          `Duplicate guide question "${text}": in ${earlier} and ${where}. ` +
+            "Update the existing guide or keep the question in one place only (docs/GUIDES.md).",
+        );
+      }
+      seen.set(key, where);
+    }
+  }
 }
 
 export function getGuide(slug: string): Guide | undefined {
