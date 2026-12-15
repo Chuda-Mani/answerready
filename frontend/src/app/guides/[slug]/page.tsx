@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { formatDate, getAllGuides, getGuide, type Guide } from "@/lib/guides";
+import { formatDate, getAllGuides, getGuide, relatedGuides, type Guide } from "@/lib/guides";
 import { SITE_NAME, SITE_URL, jsonLdString } from "@/lib/site";
 
 const TITLE_SUFFIX = ` | ${SITE_NAME}`;
@@ -51,12 +51,47 @@ export default async function GuidePage({ params }: PageProps<"/guides/[slug]">)
       </p>
 
       {/* Answer-first: the short answer comes before everything else. */}
-      <div className="mt-7 rounded-2xl border border-accent/30 bg-accent-soft px-5 py-4">
-        <p className="font-mono text-xs font-semibold uppercase tracking-wider text-accent">Short answer</p>
-        <p className="mt-1.5 leading-relaxed text-ink">{guide.summary}</p>
+      <div className="short-answer mt-7 rounded-2xl px-5 py-4 sm:px-6 sm:py-5">
+        <p className="short-answer-label flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-wider">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="m8 12.5 2.7 2.7L16 9.8" />
+          </svg>
+          Short answer
+        </p>
+        <p className="mt-2 leading-relaxed text-ink">{guide.summary}</p>
       </div>
 
       <div className="guide-body mt-8" dangerouslySetInnerHTML={{ __html: guide.html }} />
+
+      {guide.faq.length > 0 && (
+        <section aria-labelledby="faq-heading" className="mt-12">
+          <h2 id="faq-heading" className="text-[1.45rem] font-extrabold text-ink">Frequently asked questions</h2>
+          <div className="mt-5 flex flex-col gap-3">
+            {guide.faq.map((item, index) => (
+              <details key={item.question} open={index === 0} className="faq-card group rounded-2xl">
+                <summary className="flex cursor-pointer list-none items-start gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+                  <span aria-hidden="true" className="faq-badge mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg font-mono text-xs font-bold">
+                    Q
+                  </span>
+                  {/* A heading, so the question also stands out to search engines and AI tools. */}
+                  <h3 className="flex-1 pt-0.5 font-bold leading-snug text-ink">{item.question}</h3>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mt-1 shrink-0 text-muted transition duration-300 group-open:rotate-180">
+                    <path d="m6 9 6 6 6-6" />
+                  </svg>
+                </summary>
+                <div className="guide-body faq-answer mb-5 mr-5 text-[0.95rem]" dangerouslySetInnerHTML={{ __html: item.answerHtml }} />
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {guide.afterFaqHtml && (
+        <div className="guide-body guide-sources mt-12" dangerouslySetInnerHTML={{ __html: guide.afterFaqHtml }} />
+      )}
+
+      <RelatedGuides guide={guide} />
 
       <aside className="mt-12 rounded-2xl bg-[#0b1017] px-6 py-8 text-center ring-1 ring-white/10">
         <p className="text-xl font-extrabold text-white">Is your own site ready for AI answers?</p>
@@ -108,4 +143,30 @@ function guideJsonLd(guide: Guide) {
     });
   }
   return { "@context": "https://schema.org", "@graph": graph };
+}
+
+/** "Read next": one or two other guides as plain links (the in-text links do most of the
+ * interlinking; this just offers a clear next step at the end). */
+function RelatedGuides({ guide }: { guide: Guide }) {
+  const related = relatedGuides(guide);
+  if (!related.length) return null;
+  return (
+    <nav aria-labelledby="read-next" className="mt-12 border-t border-line/70 pt-6">
+      <p id="read-next" className="font-mono text-xs font-semibold uppercase tracking-wider text-muted">
+        Read next
+      </p>
+      <ul className="mt-3 flex flex-col gap-2">
+        {related.map((item) => (
+          <li key={item.slug}>
+            <Link href={`/guides/${item.slug}`} className="group inline-flex items-baseline gap-2 font-semibold text-ink transition hover:text-accent">
+              <span aria-hidden="true" className="text-accent transition duration-300 group-hover:translate-x-1">
+                &rarr;
+              </span>
+              {item.title}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }

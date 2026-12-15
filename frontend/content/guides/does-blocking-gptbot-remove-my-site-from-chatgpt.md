@@ -3,6 +3,7 @@ title: Does blocking GPTBot remove my site from ChatGPT?
 description: No. GPTBot is OpenAI's training crawler; ChatGPT search uses OAI-SearchBot. What each AI bot does, and how to set your robots.txt.
 summary: No. GPTBot only collects pages to train OpenAI's future models. ChatGPT search uses a different crawler, OAI-SearchBot, and OpenAI says each setting is independent. So you can block GPTBot and still appear in ChatGPT search answers, as long as OAI-SearchBot is allowed in your robots.txt.
 date: 2026-12-16
+category: AI crawlers
 ---
 
 Many website owners blocked **GPTBot** in their robots.txt to keep their content out of AI training. Then they worried: did that also remove them from ChatGPT? It didn't. AI companies now use **separate crawlers for separate jobs**, and blocking one doesn't block the others.
@@ -61,7 +62,7 @@ It's your choice, and blocking them is a perfectly valid one. The trade-off: fut
 
 Open your robots.txt and look for each bot name above. A line like `Disallow: /` under `User-agent: OAI-SearchBot`, or under `User-agent: *` with no exception, keeps ChatGPT search out.
 
-Or [check your site with ReadMySite](https://www.readmysite.in/): it reads your robots.txt the same way these bots do and shows, bot by bot, which AI search and training crawlers can get in. It's free.
+An AEO checker such as ReadMySite reads your robots.txt the same way these bots do and shows, bot by bot, which AI search and training crawlers can get in.
 
 ## Frequently asked questions
 

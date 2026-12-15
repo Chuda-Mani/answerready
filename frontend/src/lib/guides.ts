@@ -9,6 +9,10 @@
  *     summary: The short answer in 40-60 words, shown in a box at the top.
  *     date: 2026-12-16
  *     updated: 2026-12-16        (optional)
+ *     category: AI crawlers      (optional: a short label shown on the card)
+ *     related: what-is-aeo, ...  (optional: slugs of guides to suggest at the end)
+ *     featured: true             (optional: the "Start here" guide on the guides page)
+ *     draft: true                (optional: never published until removed)
  *     ---
  *     The article in Markdown...
  *
@@ -20,6 +24,10 @@
  * the visible FAQ and the schema always match. Files are read when the site is built, so a
  * new guide goes live with the next deploy. A guide missing a required field stops the
  * build with a clear message, instead of publishing a broken page.
+ *
+ * Drafts: "draft: true" keeps a guide off the live site (no page, not in the list, sitemap
+ * or llms.txt) until the owner approves it. To preview drafts locally, build with
+ * SHOW_DRAFTS=1.
  */
 
 import fs from "node:fs";
@@ -35,6 +43,7 @@ const WORDS_PER_MINUTE = 200;
 export interface GuideFaq {
   question: string;
   answer: string; // plain text, for the FAQ schema
+  answerHtml: string; // the answer as HTML, for the page
 }
 
 export interface Guide {
@@ -44,17 +53,24 @@ export interface Guide {
   summary: string;
   date: string; // YYYY-MM-DD
   updated: string; // YYYY-MM-DD, same as date if never updated
-  html: string; // the article, rendered from Markdown
+  draft: boolean; // true = not published yet
+  category: string;
+  featured: boolean;
+  related: string[]; // slugs, as written in the file (checked when the page is built)
+  html: string; // the article up to the FAQ, rendered from Markdown
   faq: GuideFaq[];
+  afterFaqHtml: string; // anything after the FAQ (e.g. "## Sources")
   readingMinutes: number;
 }
 
 export function getAllGuides(): Guide[] {
   if (!fs.existsSync(GUIDES_DIR)) return [];
+  const showDrafts = process.env.SHOW_DRAFTS === "1";
   return fs
     .readdirSync(GUIDES_DIR)
     .filter((file) => file.endsWith(".md"))
     .map((file) => readGuide(file.replace(/\.md$/, "")))
+    .filter((guide) => showDrafts || !guide.draft)
     .sort((a, b) => b.date.localeCompare(a.date)); // newest first
 }
 
@@ -77,6 +93,7 @@ function readGuide(slug: string): Guide {
     }
   }
   const body = match[2].trim();
+  const { main, faqText, after } = splitAtFaq(body);
   return {
     slug,
     title: fields.title,
@@ -84,9 +101,41 @@ function readGuide(slug: string): Guide {
     summary: fields.summary,
     date: fields.date,
     updated: fields.updated || fields.date,
-    html: marked.parse(body, { async: false }),
-    faq: extractFaq(body),
+    draft: fields.draft === "true",
+    category: fields.category || "Guide",
+    featured: fields.featured === "true",
+    related: (fields.related || "").split(",").map((s) => s.trim()).filter(Boolean),
+    html: toHtml(main),
+    faq: parseFaq(faqText),
+    afterFaqHtml: toHtml(after),
     readingMinutes: Math.max(1, Math.round(body.split(/\s+/).length / WORDS_PER_MINUTE)),
+  };
+}
+
+/** Guides to suggest at the end: the ones named in "related:", then the newest others. */
+export function relatedGuides(guide: Guide, count = 2): Guide[] {
+  const others = getAllGuides().filter((g) => g.slug !== guide.slug);
+  const named = guide.related
+    .map((slug) => others.find((g) => g.slug === slug))
+    .filter((g): g is Guide => Boolean(g));
+  const rest = others.filter((g) => !named.includes(g));
+  return [...named, ...rest].slice(0, count);
+}
+
+function toHtml(markdown: string): string {
+  return markdown.trim() ? marked.parse(markdown, { async: false }) : "";
+}
+
+/** Body -> the article before "## Frequently asked questions", the FAQ, and what follows. */
+function splitAtFaq(body: string): { main: string; faqText: string; after: string } {
+  const start = body.search(FAQ_HEADING);
+  if (start < 0) return { main: body, faqText: "", after: "" };
+  const section = body.slice(start).split("\n").slice(1).join("\n");
+  const end = section.search(/^##\s/m); // the FAQ stops at the next "## " heading, if any
+  return {
+    main: body.slice(0, start),
+    faqText: end >= 0 ? section.slice(0, end) : section,
+    after: end >= 0 ? section.slice(end) : "",
   };
 }
 
@@ -100,19 +149,15 @@ function parseFields(block: string): Record<string, string> {
   return fields;
 }
 
-/** Questions ("### ...?") and answers under the "## Frequently asked questions" heading. */
-function extractFaq(body: string): GuideFaq[] {
-  const start = body.search(FAQ_HEADING);
-  if (start < 0) return [];
-  const section = body.slice(start).split("\n").slice(1).join("\n");
-  const end = section.search(/^##\s/m); // stop at the next "## " section, if any
-  const faqText = end >= 0 ? section.slice(0, end) : section;
+/** Questions ("### ...?") and their answers from the FAQ section. */
+function parseFaq(faqText: string): GuideFaq[] {
   return faqText
     .split(/^###\s+/m)
     .slice(1)
     .map((chunk) => {
       const [question, ...rest] = chunk.split("\n");
-      return { question: question.trim(), answer: plainText(rest.join("\n")) };
+      const answer = rest.join("\n").trim();
+      return { question: question.trim(), answer: plainText(answer), answerHtml: toHtml(answer) };
     })
     .filter((item) => item.question.endsWith("?") && item.answer);
 }
