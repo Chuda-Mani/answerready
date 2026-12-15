@@ -17,6 +17,9 @@ export function SiteHeader() {
           <Link href="/#what-we-check" className="transition hover:text-ink">
             What we check
           </Link>
+          <Link href="/guides" className="transition hover:text-ink">
+            Guides
+          </Link>
           <Link href="/#faq" className="transition hover:text-ink">
             FAQ
           </Link>

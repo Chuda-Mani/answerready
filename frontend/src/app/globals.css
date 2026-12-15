@@ -260,3 +260,92 @@ h3 {
     scroll-behavior: auto !important;
   }
 }
+
+/* ---------- Guide articles (HTML made from Markdown in content/guides) ---------- */
+.guide-body {
+  color: var(--muted);
+  line-height: 1.75;
+}
+.guide-body > * + * {
+  margin-top: 1.1rem;
+}
+.guide-body h2 {
+  margin-top: 2.4rem;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--ink);
+}
+.guide-body h3 {
+  margin-top: 1.8rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.guide-body strong {
+  color: var(--ink);
+}
+.guide-body a {
+  font-weight: 500;
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.guide-body a:hover {
+  text-decoration: underline;
+}
+.guide-body ul,
+.guide-body ol {
+  padding-left: 1.3rem;
+}
+.guide-body ul {
+  list-style: disc;
+}
+.guide-body ol {
+  list-style: decimal;
+}
+.guide-body li + li {
+  margin-top: 0.4rem;
+}
+.guide-body code {
+  border-radius: 0.35rem;
+  background: var(--accent-soft);
+  padding: 0.1rem 0.35rem;
+  font-family: var(--font-jetbrains), monospace;
+  font-size: 0.88em;
+  color: var(--ink);
+}
+.guide-body pre {
+  overflow-x: auto;
+  border-radius: 0.9rem;
+  background: var(--code-bg);
+  padding: 1rem 1.2rem;
+  font-size: 0.85rem;
+  line-height: 1.6;
+}
+.guide-body pre code {
+  background: none;
+  padding: 0;
+  color: var(--code-fg);
+}
+.guide-body table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+.guide-body th,
+.guide-body td {
+  border: 1px solid var(--line);
+  padding: 0.55rem 0.8rem;
+  text-align: left;
+  vertical-align: top;
+}
+.guide-body th {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+.guide-body blockquote {
+  border-left: 3px solid var(--accent);
+  padding-left: 1rem;
+  color: var(--ink);
+}
