@@ -3,6 +3,7 @@ import { UrlForm } from "@/components/home/UrlForm";
 import { LogoMark } from "@/components/Logo";
 import { Reveal } from "@/components/Reveal";
 import { HeroRobot } from "@/components/robot/HeroRobot";
+import { FAQS, SCORING_RULES_URL, homepageJsonLd, jsonLdString } from "@/lib/site";
 
 const ENGINES = ["ChatGPT", "Perplexity", "Claude", "Gemini", "Google AI Overviews", "Copilot"];
 
@@ -40,6 +41,9 @@ const AREAS = [
 export default function Home() {
   return (
     <>
+      {/* Structured data: who we are, the free tool and the FAQ (Next.js docs: a plain script tag). */}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(homepageJsonLd()) }} />
+
       {/* ---------- Hero ---------- */}
       <section id="check" className="relative overflow-hidden">
         <Aurora />
@@ -58,9 +62,11 @@ export default function Home() {
             <h1 className="text-[2.05rem] font-extrabold leading-[1.08] sm:text-[2.6rem] lg:text-[2.9rem]">
               Is your website ready for <span className="text-gradient">AI answers?</span>
             </h1>
+            {/* Answer-first: the first sentence says what ReadMySite is (we follow our own advice). */}
             <p className="max-w-xl text-base text-muted sm:text-[1.05rem]">
+              <strong className="font-semibold text-ink">ReadMySite is a free AI visibility checker.</strong>{" "}
               People now ask ChatGPT, Perplexity and Google&apos;s AI Overviews instead of searching.
-              See whether AI can find and quote you, and get the fixes written for you.
+              See whether they can find and quote your website, and get the fixes written for you.
             </p>
             <UrlForm />
             <div aria-label="AI tools we check for" className="flex flex-wrap justify-center gap-2 lg:justify-start">
@@ -131,7 +137,7 @@ export default function Home() {
           <Reveal className="mx-auto mt-6 max-w-2xl text-center text-sm text-muted">
             A readiness score, not a ranking: no tool can promise that AI will quote you.{" "}
             <a
-              href="https://github.com/Chuda-Mani/answerready/blob/main/docs/SCORING.md"
+              href={SCORING_RULES_URL}
               target="_blank"
               rel="noreferrer"
               className="font-medium text-accent underline-offset-4 hover:underline"
@@ -139,6 +145,30 @@ export default function Home() {
               See exactly how we score
             </a>
           </Reveal>
+        </div>
+      </section>
+
+      {/* ---------- FAQ: the same list feeds the FAQ schema above, so the two always match ---------- */}
+      <section id="faq" className="relative scroll-mt-20 border-t border-line/70">
+        <div className="mx-auto max-w-3xl px-5 py-14">
+          <Reveal className="mb-8 text-center">
+            <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">FAQ</p>
+            <h2 className="mt-2 text-2xl font-extrabold sm:text-[1.9rem]">Questions people ask about ReadMySite</h2>
+          </Reveal>
+          <div className="flex flex-col gap-3">
+            {FAQS.map((faq, index) => (
+              <details key={faq.question} open={index === 0} className="glass group rounded-2xl px-5 py-4">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-bold [&::-webkit-details-marker]:hidden">
+                  {faq.question}
+                  {/* An icon, not a "+" character, so the question's text still ends with "?". */}
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true" className="shrink-0 text-accent transition group-open:rotate-45">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
+                </summary>
+                <p className="mt-3 text-sm leading-relaxed text-muted">{faq.answer}</p>
+              </details>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { Aurora } from "@/components/Aurora";
 
 import { CheckProgress } from "./CheckProgress";
+
+// Each report is one visitor's check: useful to share, but not a page for search results.
+export const metadata: Metadata = {
+  title: "Your AI visibility report | ReadMySite",
+  robots: { index: false, follow: true },
+  alternates: { canonical: null },
+};
 
 /**
  * /check/<id>: progress of one website check.

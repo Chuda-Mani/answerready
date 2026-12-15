@@ -17,6 +17,9 @@ export function SiteHeader() {
           <a href="#what-we-check" className="transition hover:text-ink">
             What we check
           </a>
+          <a href="#faq" className="transition hover:text-ink">
+            FAQ
+          </a>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           <ThemeToggle />
