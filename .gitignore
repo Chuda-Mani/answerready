@@ -14,3 +14,6 @@ dist/
 build/
 .DS_Store
 .vscode/
+
+# Client invoices: personal data, never committed
+invoices/
