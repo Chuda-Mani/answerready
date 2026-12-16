@@ -85,7 +85,7 @@ export default function Home() {
 
       {/* ---------- How it works ---------- */}
       <section id="how-it-works" className="relative scroll-mt-20 overflow-hidden border-t border-line/70">
-        <Aurora soft grain={false} />
+        <Aurora soft grain={false} still />
         <div className="relative mx-auto max-w-6xl px-5 py-14">
           <Reveal className="mx-auto mb-8 max-w-2xl text-center">
             <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">How it works</p>

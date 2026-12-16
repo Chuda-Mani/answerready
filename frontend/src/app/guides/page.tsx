@@ -24,7 +24,7 @@ export default function GuidesPage() {
     <>
       {/* ---------- Header ---------- */}
       <section className="relative overflow-hidden border-b border-line/70">
-        <Aurora soft />
+        <Aurora soft still />
         <div className="relative mx-auto max-w-5xl px-5 pb-12 pt-12 sm:pt-16">
           <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">Guides</p>
           <h1 className="mt-2 max-w-3xl text-[2.1rem] font-extrabold leading-[1.1] text-ink sm:text-[2.7rem]">

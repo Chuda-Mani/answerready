@@ -135,16 +135,18 @@
   --blob-c: rgba(125, 235, 208, 0.26);
   --blob-d: rgba(255, 107, 154, 0.28);
 }
+/* Each blob is a soft radial gradient, not a blurred shape: a blur filter on a moving layer is
+   recalculated on every frame and made scrolling stutter on ordinary laptops. Same look, a
+   fraction of the work. Blobs are a little larger to match the old blur's soft edge. */
 .aurora > span {
   position: absolute;
   border-radius: 9999px;
-  filter: blur(70px);
   will-change: transform;
 }
-.aurora > span:nth-child(1) { width: 42rem; height: 30rem; right: -8rem; top: -10rem; background: var(--blob-a); animation: drift-1 22s ease-in-out infinite alternate; }
-.aurora > span:nth-child(2) { width: 30rem; height: 26rem; right: 18%; top: 30%; background: var(--blob-b); animation: drift-2 26s ease-in-out infinite alternate; }
-.aurora > span:nth-child(3) { width: 34rem; height: 26rem; left: -10rem; top: 20%; background: var(--blob-c); animation: drift-3 30s ease-in-out infinite alternate; }
-.aurora > span:nth-child(4) { width: 24rem; height: 20rem; left: 30%; top: -8rem; background: var(--blob-d); animation: drift-2 34s ease-in-out infinite alternate-reverse; }
+.aurora > span:nth-child(1) { width: 50rem; height: 38rem; right: -12rem; top: -14rem; background: radial-gradient(closest-side, var(--blob-a) 35%, transparent); animation: drift-1 22s ease-in-out infinite alternate; }
+.aurora > span:nth-child(2) { width: 38rem; height: 34rem; right: 15%; top: 26%; background: radial-gradient(closest-side, var(--blob-b) 35%, transparent); animation: drift-2 26s ease-in-out infinite alternate; }
+.aurora > span:nth-child(3) { width: 42rem; height: 34rem; left: -14rem; top: 16%; background: radial-gradient(closest-side, var(--blob-c) 35%, transparent); animation: drift-3 30s ease-in-out infinite alternate; }
+.aurora > span:nth-child(4) { width: 32rem; height: 28rem; left: 28%; top: -12rem; background: radial-gradient(closest-side, var(--blob-d) 35%, transparent); animation: drift-2 34s ease-in-out infinite alternate-reverse; }
 .aurora.aurora-soft > span { opacity: 0.55; }
 /* A one-time light sweep across a bar as it finishes filling. */
 @keyframes shimmer {
@@ -165,8 +167,8 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  opacity: 0.07;
-  mix-blend-mode: overlay;
+  /* Plain overlay (no blend mode): blending over moving colours was redone on every frame. */
+  opacity: 0.045;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
 }
 

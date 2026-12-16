@@ -13,7 +13,7 @@
  */
 
 import { ContactShadows, RoundedBox, Sparkles } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
@@ -213,6 +213,19 @@ function Robot({ gaze, mood }: { gaze: RefObject<Gaze>; mood: Mood }) {
   );
 }
 
+/** Draws a new frame 30 times a second instead of the screen's 60+: looks just as smooth for
+ * a gently floating robot, at half the work (it was making slower laptops stutter). */
+const FPS = 30;
+function FrameRateCap({ active }: { active: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => invalidate(), 1000 / FPS);
+    return () => clearInterval(timer);
+  }, [active, invalidate]);
+  return null;
+}
+
 const NO_GAZE: RefObject<Gaze> = { current: { active: false, x: 0, y: 0, lastKeyAt: 0 } };
 
 export default function Robot3D({
@@ -231,9 +244,9 @@ export default function Robot3D({
 }) {
   return (
     <Canvas
-      // Pause drawing completely when the robot is off screen.
-      frameloop={active ? "always" : "never"}
-      dpr={lowPower ? [1, 1.5] : [1, 2]}
+      // Frames are drawn on request (FrameRateCap, 30 a second), and not at all off screen.
+      frameloop={active ? "demand" : "never"}
+      dpr={lowPower ? [1, 1.25] : [1, 1.5]}
       camera={{ position: [0, 0.15, 5.8], fov: 34 }}
       gl={{ antialias: true, alpha: true, powerPreference: "low-power" }}
       aria-hidden="true"
@@ -248,11 +261,14 @@ export default function Robot3D({
       <directionalLight position={[-3, 1.5, 3]} intensity={0.8} />
       <directionalLight position={[-3, 1, -2]} intensity={1.0} color="#ffb08f" />
       <pointLight position={[0, 0.1, 1.8]} intensity={0.5} color={MINT} distance={3} />
+      <FrameRateCap active={active} />
       <Robot gaze={gaze} mood={mood} />
       {/* Little glowing sparkles floating around the robot (fewer on phones) */}
       <Sparkles count={lowPower ? 14 : 28} scale={[4.2, 3.2, 2]} size={3.2} speed={0.35} color="#ffb08f" opacity={0.9} />
       <Sparkles count={lowPower ? 8 : 16} scale={[4.6, 3.4, 2]} size={2.6} speed={0.25} color={MINT} opacity={0.8} />
-      <ContactShadows position={[0, -1.4, 0]} opacity={0.3} scale={5} blur={3} far={2.6} resolution={lowPower ? 256 : 512} />
+      {/* The shadow is drawn once (frames=1): redrawing it every frame was the robot's most
+          expensive part, and a soft blob under a gently floating robot doesn't need to move. */}
+      <ContactShadows frames={1} position={[0, -1.4, 0]} opacity={0.3} scale={5} blur={3} far={2.6} resolution={256} />
     </Canvas>
   );
 }
