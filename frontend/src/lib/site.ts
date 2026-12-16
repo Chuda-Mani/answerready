@@ -70,7 +70,7 @@ export function homepageJsonLd() {
         "@id": organizationId,
         name: SITE_NAME,
         url: `${SITE_URL}/`,
-        logo: `${SITE_URL}/icon.svg`,
+        logo: `${SITE_URL}/email/logo.png`, // a 192 px PNG: the most widely supported format
         slogan: "Be the answer.",
         email: CONTACT_EMAIL,
         contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: CONTACT_EMAIL },
