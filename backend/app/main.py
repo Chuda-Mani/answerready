@@ -21,7 +21,15 @@ from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
 from app.jobs import AuditRunner, Job, JobStore, run_job
 from app.leads import BadEmail, clean_email
-from app.limits import LimitReached, check_allowed, is_local, visitor_hash, visitor_ip
+from app.limits import (
+    OWNER_PASS_HEADER,
+    LimitReached,
+    check_allowed,
+    is_local,
+    is_owner,
+    visitor_hash,
+    visitor_ip,
+)
 
 app = FastAPI(
     title="ReadMySite API",
@@ -38,7 +46,7 @@ app.add_middleware(
     allow_origins=list(get_settings().allowed_origins),
     allow_origin_regex=LOCAL_DEV_ORIGINS,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "X-Owner-Pass"],
 )
 
 # Saves checks to Supabase when SUPABASE_URL and SUPABASE_KEY are set; memory only otherwise.
@@ -113,7 +121,8 @@ async def start_audit(
     # Never limit the developer's own computer, but only when there's no proxy in front: on
     # the host, every request reaches the app through a local relay and looks "local".
     behind_proxy = settings.trusted_proxy_hops > 0 or bool(settings.client_ip_header)
-    if behind_proxy or not is_local(ip):
+    owner = is_owner(http_request.headers.get(OWNER_PASS_HEADER, ""), settings.owner_pass)
+    if not owner and (behind_proxy or not is_local(ip)):
         try:
             check_allowed(await store.recent_starts(visitor), settings.free_checks_per_day)
         except LimitReached as exc:

@@ -81,6 +81,18 @@ def visitor_hash(ip: str, secret: str) -> str:
     return hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()[:32]
 
 
+MIN_OWNER_PASS_LENGTH = 24  # a short pass could be guessed: then the feature stays off
+OWNER_PASS_HEADER = "x-owner-pass"
+
+
+def is_owner(given: str, owner_pass: str) -> bool:
+    """Does the request carry the owner's pass? Compared in constant time, so the answer's
+    speed gives no hints. Off when no (or a too-short) pass is set."""
+    if len(owner_pass) < MIN_OWNER_PASS_LENGTH or not given:
+        return False
+    return hmac.compare_digest(given.encode(), owner_pass.encode())
+
+
 def check_allowed(recent_starts: list[datetime], limit: int, now: datetime | None = None) -> None:
     """Raise LimitReached if `recent_starts` (this visitor's counted checks in the last 24
     hours) already uses up the limit. limit 0 = no limit."""

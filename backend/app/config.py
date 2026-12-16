@@ -43,6 +43,9 @@ class Settings:
     trusted_proxy_hops: int = 0
     # A header the host's edge network sets to the visitor's address (e.g. cf-connecting-ip).
     client_ip_header: str = ""
+    # Owner pass: checks sent with this secret skip the daily limit (the owner's outreach).
+    # Empty or shorter than MIN_OWNER_PASS_LENGTH = switched off.
+    owner_pass: str = ""
     # Deploy check only: log how the visitor address was worked out (DEBUG_CLIENT_IP=1).
     debug_client_ip: bool = False
 
@@ -90,4 +93,5 @@ def get_settings() -> Settings:
         trusted_proxy_hops=_env_int("TRUSTED_PROXY_HOPS", 0),
         client_ip_header=_env("CLIENT_IP_HEADER").lower(),
         debug_client_ip=_env("DEBUG_CLIENT_IP") == "1",
+        owner_pass=_env("OWNER_PASS"),
     )

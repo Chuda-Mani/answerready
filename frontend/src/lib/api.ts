@@ -5,6 +5,8 @@
  * "NEXT_PUBLIC_" means it is visible in the browser, so never put a secret in it.
  */
 
+import { getOwnerPass } from "./ownerPass";
+
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 export type StepState = "waiting" | "running" | "done" | "skipped";
@@ -180,7 +182,12 @@ async function friendlyError(response: Response): Promise<string> {
 /** Start checking a website. Answers at once with a job; poll getAudit for progress. */
 export function startAudit(url: string, siteType?: SiteType): Promise<Job> {
   const body = siteType ? { url, site_type: siteType } : { url };
-  return request<Job>("/api/audits", { method: "POST", body: JSON.stringify(body) });
+  const ownerPass = getOwnerPass(); // only set on the owner's own browser (see /owner)
+  return request<Job>("/api/audits", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: ownerPass ? { "X-Owner-Pass": ownerPass } : undefined,
+  });
 }
 
 /** Progress of a check, and the report once it's finished. */

@@ -14,6 +14,7 @@ from app.limits import (
     LimitReached,
     check_allowed,
     is_local,
+    is_owner,
     visitor_hash,
     visitor_ip,
 )
@@ -254,3 +255,55 @@ def test_behind_a_proxy_nobody_counts_as_local():
     for _ in range(3):
         assert check(client).status_code == 202
     assert check(client).status_code == 429
+
+
+# ---------- owner pass (the owner's own outreach checks) ----------
+
+OWNER = "a-long-owner-pass-for-tests-0123456789"
+
+
+def test_owner_pass_skips_the_daily_limit():
+    client = client_with(JobStore(), settings=Settings(visitor_hash_secret="s", owner_pass=OWNER))
+    for n in range(6):
+        response = check(client, f"site{n}.example", headers={"X-Owner-Pass": OWNER})
+        assert response.status_code == 202
+
+
+def test_wrong_or_missing_owner_pass_is_limited_as_usual():
+    client = client_with(JobStore(), settings=Settings(visitor_hash_secret="s", owner_pass=OWNER))
+    for _ in range(3):
+        check(client)
+    assert check(client, headers={"X-Owner-Pass": "wrong-pass-wrong-pass-wrong"}).status_code == 429
+    assert check(client).status_code == 429
+
+
+@pytest.mark.parametrize("configured", ["", "too-short"])
+def test_owner_pass_is_off_when_not_set_or_too_short(configured):
+    client = client_with(
+        JobStore(), settings=Settings(visitor_hash_secret="s", owner_pass=configured)
+    )
+    for _ in range(3):
+        check(client, headers={"X-Owner-Pass": configured})
+    assert check(client, headers={"X-Owner-Pass": configured}).status_code == 429
+
+
+def test_is_owner_compares_exactly():
+    assert is_owner(OWNER, OWNER)
+    assert not is_owner(OWNER[:-1], OWNER)
+    assert not is_owner("", OWNER)
+    assert not is_owner(OWNER, "")
+
+
+def test_browsers_may_send_the_owner_pass_header():
+    # The allowed origins are read when the app starts; in tests that is localhost:3000.
+    client = client_with(JobStore())
+    response = client.options(
+        "/api/audits",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-owner-pass",
+        },
+    )
+    assert response.status_code == 200
+    assert "x-owner-pass" in response.headers["access-control-allow-headers"].lower()
