@@ -17,3 +17,6 @@ build/
 
 # Client invoices: personal data, never committed
 invoices/
+
+# Outreach tracking sheet: real names and emails, never committed
+outreach/
