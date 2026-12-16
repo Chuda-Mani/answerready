@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<!--
+  ReadMySite Fix Pack one-pager (A4). Source for docs/sales/ReadMySite-Fix-Pack.pdf.
+  Make the PDF (Windows, from the repo root):
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu
+      --no-pdf-header-footer --print-to-pdf="<repo>/docs/sales/ReadMySite-Fix-Pack.pdf"
+      "file:///<repo>/docs/sales/fix-pack.html"
+  Prices approved by the owner on 2026-12-16. Change them here, then make the PDF again.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ReadMySite Fix Pack</title>
+<style>
+  @page { size: A4; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 210mm; height: 297mm; }
+  body {
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    color: #1A2130; font-size: 10.2pt; line-height: 1.42;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  .page { position: relative; width: 210mm; height: 297mm; padding: 13mm 14mm 11mm; overflow: hidden;
+    background: radial-gradient(90mm 70mm at 100% 0%, rgba(125,235,208,.28), transparent 70%),
+                radial-gradient(90mm 70mm at 0% 0%, rgba(255,138,87,.16), transparent 70%), #fff; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 17pt; color: #0B1017; letter-spacing: -.2px; }
+  .brand img { width: 40px; height: 40px; }
+  .brand span { color: #C8431A; }
+  .tagline { font-size: 9pt; color: #4A5566; text-align: right; }
+  .tagline b { color: #0B1017; }
+  h1 { margin-top: 5.5mm; font-size: 23pt; line-height: 1.1; color: #0B1017; letter-spacing: -.4px; }
+  h1 em { font-style: normal; color: #C8431A; }
+  .lead { margin-top: 2.5mm; font-size: 11pt; color: #3A4456; max-width: 165mm; }
+  h2 { font-size: 11.5pt; color: #0B1017; margin-bottom: 2.2mm; }
+  .label { font-size: 7.6pt; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #C8431A; margin-bottom: 1.2mm; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8mm 6mm; }
+  .item { display: flex; gap: 2.4mm; align-items: flex-start; }
+  .tick { flex: none; width: 4.4mm; height: 4.4mm; margin-top: .5mm; border-radius: 50%; background: #DDF6EE; color: #0B7A5F;
+          font-size: 8pt; font-weight: 800; display: grid; place-items: center; }
+  .item b { color: #0B1017; }
+  .item p { color: #4A5566; font-size: 9pt; }
+  section { margin-top: 5mm; }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+  .card { border: 1px solid #E3E7EE; border-radius: 4mm; padding: 4.2mm 5mm; background: #fff; }
+  .card.hl { border-color: rgba(200,67,26,.45); box-shadow: 0 6px 18px -10px rgba(200,67,26,.45); }
+  .card h3 { font-size: 11.5pt; color: #0B1017; }
+  .card .who { font-size: 9pt; color: #4A5566; margin-top: .6mm; }
+  .price { margin-top: 3mm; display: flex; align-items: baseline; gap: 2.5mm; }
+  .price .now { font-size: 20pt; font-weight: 800; color: #0B1017; }
+  .price .was { font-size: 11pt; color: #8A94A3; text-decoration: line-through; }
+  .price .note { font-size: 8.4pt; color: #0B7A5F; font-weight: 700; }
+  .card ul { margin-top: 2.4mm; padding-left: 4mm; font-size: 9pt; color: #3A4456; }
+  .card li + li { margin-top: .6mm; }
+  .founding { margin-top: 3mm; border-radius: 3mm; padding: 3mm 4.5mm; font-size: 9pt; color: #3A4456;
+    background: linear-gradient(135deg, #EFFCF7, #DCF7EE); border: 1px solid rgba(16,150,120,.25); }
+  .founding b { color: #0B1017; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+  .step { border-top: 2px solid #C8431A; padding-top: 2mm; font-size: 9pt; color: #4A5566; }
+  .step b { display: block; color: #0B1017; font-size: 9.6pt; margin-bottom: .6mm; }
+  .step .n { color: #C8431A; font-weight: 800; margin-right: 1mm; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+  .box { border-radius: 3mm; padding: 3.4mm 4.5mm; background: #F5F6F8; font-size: 9pt; color: #3A4456; }
+  .box ul { padding-left: 4mm; }
+  .box li + li { margin-top: .7mm; }
+  .box b { color: #0B1017; }
+  footer { position: absolute; left: 14mm; right: 14mm; bottom: 8mm; display: flex; justify-content: space-between;
+    align-items: center; border-top: 1px solid #E3E7EE; padding-top: 3mm; font-size: 9pt; color: #4A5566; }
+  footer b { color: #0B1017; }
+  footer .cta { background: #C8431A; color: #fff; font-weight: 700; padding: 2mm 4mm; border-radius: 2mm; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <div class="brand"><img src="../../frontend/public/email/logo.png" alt=""><div>Read<span>MySite</span></div></div>
+    <div class="tagline"><b>Be the answer.</b><br>See your site the way AI reads it.</div>
+  </header>
+
+  <h1>AI Visibility <em>Fix Pack</em></h1>
+  <p class="lead">
+    More customers now ask ChatGPT, Perplexity and Google's AI Overviews instead of searching.
+    The Fix Pack makes your website easy for these tools to find, understand and quote, with every fix
+    written for your business. <b>One payment, no monthly fee, no contract.</b>
+  </p>
+
+  <section>
+    <p class="label">What's included</p>
+    <div class="grid">
+      <div class="item"><span class="tick">✓</span><div><b>Full AI readiness report</b><p>Your score out of 100 and every issue, in plain English.</p></div></div>
+      <div class="item"><span class="tick">✓</span><div><b>AI crawler access (robots.txt)</b><p>Lets AI search tools read your site; you decide about AI training bots.</p></div></div>
+      <div class="item"><span class="tick">✓</span><div><b>FAQ written for your business</b><p>5–8 real customer questions and answers, plus FAQ structured data.</p></div></div>
+      <div class="item"><span class="tick">✓</span><div><b>Business details for machines</b><p>Name, phone, address and hours as structured data AI tools read directly.</p></div></div>
+      <div class="item"><span class="tick">✓</span><div><b>Answer-first homepage intro</b><p>40–60 words that say who you are, what you do and where.</p></div></div>
+      <div class="item"><span class="tick">✓</span><div><b>Clear page titles + llms.txt</b><p>Titles that say what each page answers, and an AI summary file.</p></div></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="label">Choose how it's done</p>
+    <div class="options">
+      <div class="card">
+        <h3>Do-it-yourself</h3>
+        <p class="who">We write every fix; you add it to your site.</p>
+        <div class="price"><span class="now">₹999</span><span class="was">₹1,999</span><span class="note">founding price</span></div>
+        <ul>
+          <li>Ready-to-paste files with step-by-step instructions</li>
+          <li>Delivered in 3 working days</li>
+          <li>Free re-check report after 2 weeks</li>
+        </ul>
+      </div>
+      <div class="card hl">
+        <h3>Done for you</h3>
+        <p class="who">We write every fix and put it on your website.</p>
+        <div class="price"><span class="now">₹1,749</span><span class="was">₹3,499</span><span class="note">founding price</span></div>
+        <ul>
+          <li>We install everything (WordPress, Wix and most site builders)</li>
+          <li>Delivered in 5 working days</li>
+          <li>Free re-check report after 2 weeks: your before and after score</li>
+        </ul>
+      </div>
+    </div>
+    <p class="founding"><b>Founding customer price, for our first 10 customers only.</b> In return, we ask for honest
+      feedback and permission to share your before/after score as a case study (without your name, if you prefer).</p>
+  </section>
+
+  <section>
+    <p class="label">How it works</p>
+    <div class="steps">
+      <div class="step"><b><span class="n">1</span>Free check</b>Check your site free at readmysite.in and see your score.</div>
+      <div class="step"><b><span class="n">2</span>Choose and pay</b>Pick an option and pay once by UPI. We send an invoice.</div>
+      <div class="step"><b><span class="n">3</span>We deliver</b>Your fixes, written for your business, in 3 or 5 working days.</div>
+      <div class="step"><b><span class="n">4</span>Re-check</b>Two weeks later, a free report with your new score.</div>
+    </div>
+  </section>
+
+  <section class="two">
+    <div class="box">
+      <p class="label">Our promise</p>
+      <ul>
+        <li>Every fix written for <b>your</b> business; facts we can't confirm are left blank for you to fill, never made up.</li>
+        <li>You approve the FAQ and intro before anything goes live.</li>
+        <li><b>Full refund</b> if we don't deliver what's listed.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <p class="label">Honest note</p>
+      <ul>
+        <li>We improve how <b>ready</b> your site is for AI tools.</li>
+        <li>No one can guarantee rankings or a mention in ChatGPT, because no AI company publishes how it picks sources. We never promise that.</li>
+        <li>Prices are final: no GST is added.</li>
+      </ul>
+    </div>
+  </section>
+
+  <footer>
+    <div><b>Chuda Mani Kakarla</b>, ReadMySite · hello@readmysite.in · www.readmysite.in</div>
+    <div class="cta">Free check: readmysite.in</div>
+  </footer>
+</div>
+</body>
+</html>
