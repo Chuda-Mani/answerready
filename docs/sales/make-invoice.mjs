@@ -4,14 +4,13 @@
  *
  * 1. Invoice (before payment):
  *    node docs/sales/make-invoice.mjs --client "Dr. Rao" --business "BrightSmile Dental" \
- *      --website brightsmile.example --email rao@brightsmile.example --option dfy --founding
+ *      --website brightsmile.example --email rao@brightsmile.example --founding
  *
  * 2. Receipt (after payment): same details, plus the SAME invoice number, the payment date
  *    and the UPI reference (UTR) from your payment app:
  *    node docs/sales/make-invoice.mjs --number RMS-2026-001 --paid 2026-12-20 --utr 4123456789 ...
  *
  * Options:
- *   --option diy|dfy   Fix Pack: Do-it-yourself or Done for you (required)
  *   --founding         founding customer price (first 10 customers)
  *   --number X         reuse an invoice number (for the receipt); otherwise the next free number
  *   --date YYYY-MM-DD  invoice date (default: today)
@@ -35,9 +34,8 @@ const LOGO = path.join(ROOT, "frontend", "public", "email", "logo.png");
 const EDGE = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 
 // Prices approved on 2026-12-16 (docs/sales/fix-pack.html). Change both places together.
+// Only "Done for you" is sold (the free check already gives do-it-yourself fixes).
 const OPTIONS = {
-  diy: { name: "AI Visibility Fix Pack: Do-it-yourself", regular: 1999, founding: 999, days: 3,
-         detail: "Report, robots.txt rules, FAQ + FAQ schema, business schema, llms.txt, answer-first intro and page titles, as ready-to-paste files with step-by-step instructions. Free re-check report after 2 weeks." },
   dfy: { name: "AI Visibility Fix Pack: Done for you", regular: 3499, founding: 1749, days: 5,
          detail: "Report, robots.txt rules, FAQ + FAQ schema, business schema, llms.txt, answer-first intro and page titles, installed on your website. Free re-check report after 2 weeks." },
 };
@@ -93,8 +91,8 @@ const isDate = (s) => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 const a = args();
 const env = readEnv();
-const option = OPTIONS[a.option];
-if (!option) fail('Choose the Fix Pack with --option diy or --option dfy');
+const option = OPTIONS[a.option || "dfy"];
+if (!option) fail('The only Fix Pack option is "dfy" (Done for you). Leave --option out.');
 if (!a.client && !a.business) fail('Add the client with --client "Name" and/or --business "Business name"');
 const date = a.date || new Date().toISOString().slice(0, 10);
 if (!isDate(date)) fail("--date must look like 2026-12-20");

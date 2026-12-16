@@ -5,7 +5,7 @@
     "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless --disable-gpu
       --no-pdf-header-footer --print-to-pdf="<repo>/docs/sales/ReadMySite-Fix-Pack.pdf"
       "file:///<repo>/docs/sales/fix-pack.html"
-  Prices approved by the owner on 2026-12-16. Change them here, then make the PDF again.
+  Prices approved by the owner on 2026-12-16; "Done for you" only from the same day (DIY dropped). Change them here, then make the PDF again.
 -->
 <html lang="en">
 <head>
@@ -31,16 +31,16 @@
   .tagline b { color: #0B1017; }
   h1 { margin-top: 5.5mm; font-size: 23pt; line-height: 1.1; color: #0B1017; letter-spacing: -.4px; }
   h1 em { font-style: normal; color: #C8431A; }
-  .lead { margin-top: 2.5mm; font-size: 11pt; color: #3A4456; max-width: 165mm; }
+  .lead { margin-top: 2mm; font-size: 10.6pt; color: #3A4456; max-width: 165mm; }
   h2 { font-size: 11.5pt; color: #0B1017; margin-bottom: 2.2mm; }
   .label { font-size: 7.6pt; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: #C8431A; margin-bottom: 1.2mm; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.8mm 6mm; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.4mm 6mm; }
   .item { display: flex; gap: 2.4mm; align-items: flex-start; }
   .tick { flex: none; width: 4.4mm; height: 4.4mm; margin-top: .5mm; border-radius: 50%; background: #DDF6EE; color: #0B7A5F;
           font-size: 8pt; font-weight: 800; display: grid; place-items: center; }
   .item b { color: #0B1017; }
-  .item p { color: #4A5566; font-size: 9pt; }
-  section { margin-top: 5mm; }
+  .item p { color: #4A5566; font-size: 8.8pt; line-height: 1.35; }
+  section { margin-top: 4.2mm; }
   .options { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
   .card { border: 1px solid #E3E7EE; border-radius: 4mm; padding: 4.2mm 5mm; background: #fff; }
   .card.hl { border-color: rgba(200,67,26,.45); box-shadow: 0 6px 18px -10px rgba(200,67,26,.45); }
@@ -50,9 +50,14 @@
   .price .now { font-size: 20pt; font-weight: 800; color: #0B1017; }
   .price .was { font-size: 11pt; color: #8A94A3; text-decoration: line-through; }
   .price .note { font-size: 8.4pt; color: #0B7A5F; font-weight: 700; }
+  .compare table { width: 100%; margin-top: 2mm; border-collapse: collapse; font-size: 8.6pt; color: #3A4456; }
+  .compare th { text-align: left; font-size: 7.4pt; letter-spacing: .8px; text-transform: uppercase; color: #8A94A3; padding: 0 1.5mm 1.2mm 0; }
+  .compare td { padding: 1.3mm 1.5mm 1.3mm 0; border-top: 1px solid #EEF0F4; vertical-align: top; }
+  .compare td:first-child { color: #0B1017; font-weight: 600; }
+  .compare td:last-child { color: #0B7A5F; }
   .card ul { margin-top: 2.4mm; padding-left: 4mm; font-size: 9pt; color: #3A4456; }
   .card li + li { margin-top: .6mm; }
-  .founding { margin-top: 3mm; border-radius: 3mm; padding: 3mm 4.5mm; font-size: 9pt; color: #3A4456;
+  .founding { margin-top: 2.5mm; border-radius: 3mm; padding: 3mm 4.5mm; font-size: 9pt; color: #3A4456;
     background: linear-gradient(135deg, #EFFCF7, #DCF7EE); border: 1px solid rgba(16,150,120,.25); }
   .founding b { color: #0B1017; }
   .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
@@ -97,27 +102,27 @@
   </section>
 
   <section>
-    <p class="label">Choose how it's done</p>
+    <p class="label">The offer</p>
     <div class="options">
-      <div class="card">
-        <h3>Do-it-yourself</h3>
-        <p class="who">We write every fix; you add it to your site.</p>
-        <div class="price"><span class="now">₹999</span><span class="was">₹1,999</span><span class="note">founding price</span></div>
-        <ul>
-          <li>Ready-to-paste files with step-by-step instructions</li>
-          <li>Delivered in 3 working days</li>
-          <li>Free re-check report after 2 weeks</li>
-        </ul>
-      </div>
       <div class="card hl">
-        <h3>Done for you</h3>
-        <p class="who">We write every fix and put it on your website.</p>
+        <h3>Fix Pack: Done for you</h3>
+        <p class="who">We write every fix for your business and put it on your website.</p>
         <div class="price"><span class="now">₹1,749</span><span class="was">₹3,499</span><span class="note">founding price</span></div>
         <ul>
           <li>We install everything (WordPress, Wix and most site builders)</li>
           <li>Delivered in 5 working days</li>
           <li>Free re-check report after 2 weeks: your before and after score</li>
         </ul>
+      </div>
+      <div class="card compare">
+        <h3>Free check or Fix Pack?</h3>
+        <table>
+          <tr><th></th><th>Free check</th><th>Fix Pack</th></tr>
+          <tr><td>Fixes</td><td>Templates, with [blanks]</td><td>Written with your real details</td></tr>
+          <tr><td>FAQ</td><td>Likely questions</td><td>Your customers' real questions</td></tr>
+          <tr><td>Adding to your site</td><td>You paste code</td><td><b>We do it</b></td></tr>
+          <tr><td>Tested, re-checked</td><td>–</td><td>✓</td></tr>
+        </table>
       </div>
     </div>
     <p class="founding"><b>Founding customer price, for our first 10 customers only.</b> In return, we ask for honest
@@ -128,8 +133,8 @@
     <p class="label">How it works</p>
     <div class="steps">
       <div class="step"><b><span class="n">1</span>Free check</b>Check your site free at readmysite.in and see your score.</div>
-      <div class="step"><b><span class="n">2</span>Choose and pay</b>Pick an option and pay once by UPI. We send an invoice.</div>
-      <div class="step"><b><span class="n">3</span>We deliver</b>Your fixes, written for your business, in 3 or 5 working days.</div>
+      <div class="step"><b><span class="n">2</span>Pay once</b>We send an invoice; you pay once by UPI.</div>
+      <div class="step"><b><span class="n">3</span>We fix it</b>Your fixes, written for your business and installed, in 5 working days.</div>
       <div class="step"><b><span class="n">4</span>Re-check</b>Two weeks later, a free report with your new score.</div>
     </div>
   </section>
@@ -138,8 +143,8 @@
     <div class="box">
       <p class="label">Our promise</p>
       <ul>
-        <li>Every fix written for <b>your</b> business; facts we can't confirm are left blank for you to fill, never made up.</li>
-        <li>You approve the FAQ and intro before anything goes live.</li>
+        <li>Nothing made up: every fact comes from you or your website.</li>
+        <li>You approve the FAQ and intro before we put anything on your site.</li>
         <li><b>Full refund</b> if we don't deliver what's listed.</li>
       </ul>
     </div>
