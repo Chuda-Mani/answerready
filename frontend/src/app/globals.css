@@ -352,6 +352,36 @@ h3 {
   color: var(--ink);
 }
 
+/* Figures in guides: drawings as inline SVG, so they follow light/dark mode (currentColor). */
+.guide-body .guide-figure {
+  margin: 2rem 0;
+  padding: 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  overflow-x: auto; /* on phones the drawing keeps a readable size and scrolls sideways */
+}
+.guide-body .guide-figure svg {
+  display: block;
+  width: 100%;
+  min-width: 560px;
+  height: auto;
+  color: var(--ink);
+}
+@media (max-width: 600px) {
+  .guide-body .guide-figure::after {
+    content: "Swipe sideways to see the whole picture →";
+    display: block;
+    margin-top: 0.4rem;
+    font-size: 0.75rem;
+  }
+}
+.guide-body .guide-figure figcaption {
+  margin-top: 0.7rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
 /* "Short answer" box on guides: brand mint, soft gradient and glow (an answer, not a warning). */
 .short-answer {
   border: 1px solid rgba(16, 150, 120, 0.28);

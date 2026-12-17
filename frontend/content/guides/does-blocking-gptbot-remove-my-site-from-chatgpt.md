@@ -4,9 +4,12 @@ description: No. GPTBot is OpenAI's training crawler; ChatGPT search uses OAI-Se
 summary: No. GPTBot only collects pages to train OpenAI's future models. ChatGPT search uses a different crawler, OAI-SearchBot, and OpenAI says each setting is independent. So you can block GPTBot and still appear in ChatGPT search answers, as long as OAI-SearchBot is allowed in your robots.txt.
 date: 2026-12-16
 category: AI crawlers
+related: what-is-aeo
 ---
 
 Many website owners blocked **GPTBot** in their robots.txt to keep their content out of AI training. Then they worried: did that also remove them from ChatGPT? It didn't. AI companies now use **separate crawlers for separate jobs**, and blocking one doesn't block the others.
+
+New to this topic? Start with [What is AEO (Answer Engine Optimization)?](/guides/what-is-aeo)
 
 ## OpenAI's three bots, and what each one does
 

@@ -63,6 +63,11 @@ export interface Guide {
   readingMinutes: number;
 }
 
+/** Words of prose in a guide, without the HTML of figures. */
+function proseWords(markdown: string): number {
+  return markdown.replace(/<figure[\s\S]*?<\/figure>/g, " ").split(/\s+/).filter(Boolean).length;
+}
+
 export function getAllGuides(): Guide[] {
   if (!fs.existsSync(GUIDES_DIR)) return [];
   const showDrafts = process.env.SHOW_DRAFTS === "1";
@@ -136,7 +141,8 @@ function readGuide(slug: string): Guide {
     html: toHtml(main),
     faq: parseFaq(faqText),
     afterFaqHtml: toHtml(after),
-    readingMinutes: Math.max(1, Math.round(body.split(/\s+/).length / WORDS_PER_MINUTE)),
+    // Figures (inline SVG drawings) are looked at, not read: leave their markup out of the count.
+    readingMinutes: Math.max(1, Math.round(proseWords(body) / WORDS_PER_MINUTE)),
   };
 }
 
