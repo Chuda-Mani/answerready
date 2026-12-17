@@ -6,7 +6,7 @@ import { GuideCard } from "@/components/guides/GuideCard";
 import { formatDate, getAllGuides } from "@/lib/guides";
 
 export const metadata: Metadata = {
-  title: "Guides: Getting Your Website Into AI Answers | ReadMySite",
+  title: "Guides | ReadMySite",
   description:
     "Plain-English guides for business owners on AI search: how ChatGPT, Perplexity and Google's AI Overviews find websites, and what to fix on yours.",
   alternates: { canonical: "/guides" },
