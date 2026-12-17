@@ -189,3 +189,27 @@ async def test_homepage_is_not_read_twice():
         "Page B of Acme Shop",
     ]
     assert requested.count("/") == 1
+
+
+@pytest.mark.anyio
+async def test_short_site_builder_page_with_captcha_in_its_code_is_not_blocked():
+    # Wix pages are short in plain HTML and carry "captcha" inside their scripts.
+    wix_like = (
+        "<html><head><title>Dr Kalyans Dental Care | dental clinic in Hyderabad</title>"
+        '<script>window.recaptchaKey="x"; loadCaptcha(); /cdn-cgi/challenge-platform/x.js</script>'
+        "</head><body><h1>Dental care</h1>"
+        "<p>A trusted dental clinic in Hyderabad.</p></body></html>"
+    )
+    result, _ = await crawl(lambda path: httpx.Response(200, html=wix_like))
+    assert result.pages[0].page.title.startswith("Dr Kalyans")
+
+
+@pytest.mark.anyio
+async def test_short_page_showing_a_captcha_message_is_blocked():
+    shown = (
+        "<html><title>Security check</title>"
+        "<body><p>Please solve the CAPTCHA to continue.</p></body></html>"
+    )
+    with pytest.raises(SiteNotReadable) as exc:
+        await crawl(lambda path: httpx.Response(200, html=shown))
+    assert exc.value.reason == "blocked"

@@ -29,8 +29,10 @@ CONCURRENCY = 5
 CRAWL_TIME_LIMIT = 45.0  # seconds for all extra pages together
 
 BLOCKED_STATUS = {401, 403, 429}
-# Words found on bot-check and firewall pages. Only trusted on short pages, because a
-# normal page can mention "captcha" in a contact form.
+# Words a visitor SEES on bot-check and firewall pages (title or text). Only trusted on short
+# pages, because a normal page can mention "captcha" in a contact form. We never search the
+# page's code: site builders like Wix ship "captcha" in their scripts on every page, and
+# Cloudflare adds its "challenge-platform" script to ordinary pages too.
 CHALLENGE_MARKERS = (
     "just a moment...",
     "attention required",
@@ -38,8 +40,6 @@ CHALLENGE_MARKERS = (
     "are you a robot",
     "checking your browser",
     "access denied",
-    "cf-chl",
-    "challenge-platform",
     "captcha",
 )
 SHORT_PAGE_WORDS = 150
@@ -86,8 +86,8 @@ def looks_blocked(result: FetchResult, page: ParsedPage) -> bool:
         return True
     if page.word_count >= SHORT_PAGE_WORDS:
         return False
-    lowered = result.text.lower()
-    return any(marker in lowered for marker in CHALLENGE_MARKERS)
+    visible = f"{page.title} {page.text}".lower()  # what a visitor sees, not the code
+    return any(marker in visible for marker in CHALLENGE_MARKERS)
 
 
 def looks_javascript_built(html: str, page: ParsedPage) -> bool:
