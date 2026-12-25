@@ -37,7 +37,8 @@ Two guides a week for the first 6-8 weeks, then one a week plus updates to exist
 | Topic | Status | Notes |
 |---|---|---|
 | Does blocking GPTBot remove my site from ChatGPT? | Live | AI crawlers |
-| What is AEO (Answer Engine Optimization)? | Draft, awaiting approval | "Start here" guide |
+| What is AEO (Answer Engine Optimization)? | Live (18 Dec) | "Start here" guide |
+| Why doesn't ChatGPT mention my website? | Live (25 Dec) | Troubleshooting; came from competitor FAQ gap check |
 | AEO vs SEO | Merged | Covered by "What is AEO?" (section + FAQ); improve it there, no separate guide |
 | How to choose an AEO checker | Next | Fair criteria, no "best", no competitor bashing |
 | What is llms.txt, and does my website need one? | Queued | Then shorten the llms.txt FAQ in "What is AEO?" to a link |

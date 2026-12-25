@@ -5,7 +5,7 @@ summary: AEO (Answer Engine Optimization) means making your website easy for AI 
 date: 2026-12-18
 category: Basics
 featured: true
-related: does-blocking-gptbot-remove-my-site-from-chatgpt
+related: does-blocking-gptbot-remove-my-site-from-chatgpt, why-doesnt-chatgpt-mention-my-website
 ---
 
 More and more people ask an AI tool instead of scrolling through search results. They type "which dentist near me is open on Sunday?" or "what's a good accounting firm for a small shop?" and get a direct answer, often naming a few businesses and linking to their websites. **Answer Engine Optimization (AEO)** is the work of making your website one that these tools can read, understand and quote.
