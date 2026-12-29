@@ -31,6 +31,9 @@ STALE_AFTER = timedelta(minutes=5)
 # Daily limit: only checks that are running or finished count (failed ones used no AI).
 COUNTED_STATUSES = ("running", "done")
 COUNT_WINDOW = timedelta(hours=24)
+# Fixes emails: at most EMAILS_PER_HOUR to one address, so nobody can flood someone's inbox.
+EMAILS_PER_HOUR = 3
+EMAIL_WINDOW = timedelta(hours=1)
 INTERRUPTED = {
     "status": "failed",
     "reason": "interrupted",
@@ -51,16 +54,23 @@ class Job:
     )  # each step: "waiting", "running", "done" or "skipped"
     result: dict | None = None
     created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-    unlocked_at: str | None = None  # when an email unlocked the fixes (step 5c)
+    unlocked_at: str | None = None  # when fixes were first emailed (step 5c); kept as a record
     visitor_hash: str | None = None  # who started it, as a keyed hash (step 5d); never sent out
 
     @property
-    def fixes_locked(self) -> bool:
-        return bool(self.result and self.result.get("fixes")) and self.unlocked_at is None
+    def has_fixes(self) -> bool:
+        return bool(self.result and self.result.get("fixes"))
 
-    def to_dict(self, *, full: bool = False) -> dict:
-        """The job as JSON. Locked reports have their fix code removed (only titles, points
-        and where-to-paste notes stay) unless full=True, which only the database save uses."""
+    @property
+    def fixes_locked(self) -> bool:
+        """The public report never carries fix code: fixes are only emailed (with a private
+        link). So any report with fixes is locked, for everyone who opens its link."""
+        return self.has_fixes
+
+    def to_dict(self, *, full: bool = False, with_fixes: bool = False) -> dict:
+        """The job as JSON. Fix code is removed (only titles, points and where-to-paste notes
+        stay) unless full=True (the database save) or with_fixes=True (the private fixes link)."""
+        show_code = full or with_fixes or not self.has_fixes
         data = {
             "id": self.id,
             "url": self.url,
@@ -70,12 +80,10 @@ class Job:
             "steps": [
                 {"key": key, "label": label, "state": self.step_states[key]} for key, label in STEPS
             ],
-            "result": self.result
-            if full or not self.fixes_locked
-            else _without_fix_code(self.result),
-            "fixes_locked": self.fixes_locked,
+            "result": self.result if show_code else _without_fix_code(self.result),
+            "fixes_locked": not show_code,
         }
-        if self.fixes_locked:
+        if not show_code:
             data["consent_text"] = CONSENT_TEXT
         if full:
             data["visitor_hash"] = self.visitor_hash  # database only, never to the browser
@@ -131,6 +139,8 @@ class JobStore:
         self.max_jobs = max_jobs
         self.db = db  # None = memory only (tests, or no database set up)
         self._jobs: OrderedDict[str, Job] = OrderedDict()
+        # When each email asked for fixes (fallback for the hourly limit if the database is down)
+        self._fix_requests: dict[str, list[datetime]] = {}
 
     def create(self, url: str, visitor_hash: str | None = None) -> Job:
         job = Job(id=uuid.uuid4().hex, url=url, visitor_hash=visitor_hash)
@@ -180,9 +190,23 @@ class JobStore:
         except DatabaseError as exc:
             logger.warning("Could not save check %s: %s", job.id, exc)
 
+    async def recent_fix_requests(self, email: str, now: datetime | None = None) -> int:
+        """How many times this email asked for fixes in the last hour (the email limit).
+        Uses the database when there is one; if it's down, what this server remembers."""
+        now = now or datetime.now(UTC)
+        since = now - EMAIL_WINDOW
+        if self.db is not None:
+            try:
+                return await self.db.recent_lead_count(email, since.isoformat())
+            except DatabaseError as exc:
+                logger.warning("Could not count recent fix emails: %s", exc)
+        return sum(1 for when in self._fix_requests.get(email, []) if when >= since)
+
     async def unlock(self, job: Job, email: str) -> None:
-        """Unlock a report's fixes and keep the email as a lead. Database trouble is logged
-        (never the email itself) and doesn't stop the visitor from getting their fixes."""
+        """Record that fixes were requested: keep the email as a lead (with the consent text)
+        and remember when fixes were first sent. Database trouble is logged (never the email
+        itself) and doesn't stop the email from going out."""
+        self._fix_requests.setdefault(email, []).append(datetime.now(UTC))
         if job.unlocked_at is None:
             job.unlocked_at = datetime.now(UTC).isoformat()
             await self.save(job)

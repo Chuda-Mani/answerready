@@ -19,7 +19,9 @@ from app.audit import run_audit
 from app.config import Settings, get_settings
 from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
-from app.jobs import AuditRunner, Job, JobStore, run_job
+from app.fixlinks import fixes_url
+from app.fixlinks import is_valid as fix_link_is_valid
+from app.jobs import EMAILS_PER_HOUR, AuditRunner, Job, JobStore, run_job
 from app.leads import BadEmail, clean_email
 from app.limits import (
     OWNER_PASS_HEADER,
@@ -30,6 +32,8 @@ from app.limits import (
     visitor_hash,
     visitor_ip,
 )
+from app.mailer import Mailer, MailError, build_fixes_email
+from app.report_pdf import build_report_pdf
 
 app = FastAPI(
     title="ReadMySite API",
@@ -68,10 +72,19 @@ def get_audit_runner() -> AuditRunner:
     return partial(run_audit, ai=ai if ai.configured else None)
 
 
+def get_mailer() -> Mailer | None:
+    """Sends the fixes email, or None if email isn't set up. Tests swap in a fake."""
+    settings = get_settings()
+    if not settings.can_email_fixes:
+        return None
+    return Mailer(settings.resend_api_key, settings.mail_from)
+
+
 # "Ask FastAPI for this": lets tests swap in a fake store or runner.
 Store = Annotated[JobStore, Depends(get_job_store)]
 Runner = Annotated[AuditRunner, Depends(get_audit_runner)]
 Config = Annotated[Settings, Depends(get_settings)]
+MailerDep = Annotated[Mailer | None, Depends(get_mailer)]
 
 
 class AuditRequest(BaseModel):
@@ -168,16 +181,61 @@ async def get_audit(job_id: str, store: Store) -> dict:
 
 
 @app.post("/api/audits/{job_id}/unlock")
-async def unlock_audit(job_id: str, request: UnlockRequest, store: Store) -> dict:
-    """Unlock a report's fixes with an email (kept as a lead, with the consent text)."""
+async def unlock_audit(
+    job_id: str, request: UnlockRequest, store: Store, settings: Config, mailer: MailerDep
+) -> dict:
+    """Email a report's fixes: a PDF report plus a private link to copy-ready fixes.
+    The email is kept as a lead (with the consent text). The fixes are never sent back here:
+    they only reach whoever owns the inbox."""
     job = await find_job(job_id, store)
-    if job.status != "done" or not (job.result or {}).get("fixes"):
-        raise HTTPException(status_code=409, detail="This report has no fixes to unlock.")
+    if job.status != "done" or not job.has_fixes:
+        raise HTTPException(status_code=409, detail="This report has no fixes to send.")
     if not request.consent:
-        raise HTTPException(status_code=400, detail="Please tick the box to agree, then unlock.")
+        raise HTTPException(status_code=400, detail="Please tick the box to agree, then continue.")
     try:
         email = clean_email(request.email)
     except BadEmail as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    await store.unlock(job, email)
-    return job.to_dict()
+    if mailer is None:
+        raise HTTPException(
+            status_code=503,
+            detail="We can't send emails just now. Please try again later.",
+        )
+    if await store.recent_fix_requests(email) >= EMAILS_PER_HOUR:
+        raise HTTPException(
+            status_code=429,
+            detail="We've already sent fixes to this email a few times in the last hour. "
+            "Please check your inbox (and spam folder), or try again in an hour.",
+        )
+
+    await store.unlock(job, email)  # counts toward the hourly limit even if sending fails
+    link = fixes_url(settings.site_url, settings.fix_link_secret, job.id)
+    result = job.to_dict(full=True)["result"]
+    letter = build_fixes_email(result, fixes_link=link, recheck_link=f"{settings.site_url}/#check")
+    pdf = build_report_pdf(result, created_at=job.created_at, fixes_link=link)
+    try:
+        await mailer.send(to=email, email=letter, pdf_name=_pdf_name(job.url), pdf_bytes=pdf)
+    except MailError as exc:
+        logger.warning("Could not email fixes for check %s: %s", job.id, exc)
+        raise HTTPException(
+            status_code=502,
+            detail="We couldn't send the email just now. Please try again in a few minutes.",
+        ) from exc
+    return {**job.to_dict(), "fixes_emailed": True}
+
+
+@app.get("/api/fixes/{job_id}")
+async def get_fixes(job_id: str, store: Store, settings: Config, t: str = "") -> dict:
+    """The report with its fix code, for the private link in the fixes email. A wrong or
+    missing signature gets the same 404 as an unknown report, so it reveals nothing."""
+    if not fix_link_is_valid(settings.fix_link_secret, job_id, t):
+        raise HTTPException(status_code=404, detail="This fixes link isn't valid.")
+    job = await find_job(job_id, store)
+    if job.status != "done" or not job.has_fixes:
+        raise HTTPException(status_code=404, detail="This fixes link isn't valid.")
+    return job.to_dict(with_fixes=True)
+
+
+def _pdf_name(url: str) -> str:
+    host = re.sub(r"[^a-z0-9.-]", "", url.split("://", 1)[-1].split("/", 1)[0].lower())
+    return f"ReadMySite-report-{host.removeprefix('www.') or 'site'}.pdf"

@@ -1,9 +1,9 @@
-"""Emails given to unlock a report's fixes ("leads").
+"""Emails given to get a report's fixes ("leads").
 
 The consent sentence lives here, in one place: the website shows exactly this text and the
 database stores exactly this text with each email, so we can always show what a person agreed to.
-It promises nothing we don't do: we don't send automatic emails yet, and any email we send by
-hand honours "stop".
+It promises nothing we don't do: we send the fixes email the visitor asked for (app/mailer.py),
+and every email, automatic or by hand, honours "stop".
 """
 
 from __future__ import annotations

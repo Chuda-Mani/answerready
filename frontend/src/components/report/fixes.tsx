@@ -45,6 +45,7 @@ export function FixesTab({
   onUnlock?: (email: string, consent: boolean) => Promise<void>;
 }) {
   const [done, setDone] = useState<Set<string>>(new Set());
+  const [sentTo, setSentTo] = useState<string | null>(null); // the address the fixes went to
 
   if (!fixes.length) {
     return (
@@ -80,8 +81,19 @@ export function FixesTab({
   return (
     <div className="flex flex-col gap-6">
       <AnimatePresence mode="wait" initial={false}>
-        {locked && onUnlock ? (
-          <UnlockPanel key="locked" count={fixes.length} points={possible - score} consentText={consentText} onUnlock={onUnlock} />
+        {locked && sentTo ? (
+          <SentPanel key="sent" email={sentTo} onAnother={() => setSentTo(null)} />
+        ) : locked && onUnlock ? (
+          <UnlockPanel
+            key="locked"
+            count={fixes.length}
+            points={possible - score}
+            consentText={consentText}
+            onUnlock={async (email, consent) => {
+              await onUnlock(email, consent);
+              setSentTo(email);
+            }}
+          />
         ) : (
           <FixPackBanner
             key="unlocked"
@@ -378,7 +390,7 @@ function DoneToggle({ done, onToggle }: { done: boolean; onToggle: () => void })
   );
 }
 
-/* ---------- locked: unlock with an email (step 5c) ---------- */
+/* ---------- locked: fixes are emailed (step 5c) ---------- */
 
 function UnlockPanel({
   count,
@@ -399,13 +411,13 @@ function UnlockPanel({
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!agreed) {
-      setError("Please tick the box to agree, then unlock.");
+      setError("Please tick the box to agree, then continue.");
       return;
     }
     setBusy(true);
     setError(null);
     try {
-      await onUnlock(email.trim(), agreed); // on success this panel is replaced by the fixes
+      await onUnlock(email.trim(), agreed); // on success this panel is replaced by "Sent!"
     } catch (problem) {
       setError(problem instanceof Error ? problem.message : "Something went wrong. Please try again.");
       setBusy(false);
@@ -440,7 +452,8 @@ function UnlockPanel({
             {count} {count === 1 ? "fix" : "fixes"}, worth <span className="text-gradient">+{points} points</span>
           </h3>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            Ready-to-paste code written for your site. Enter your email to see and copy every fix.
+            Ready-to-paste code written for your site. We&apos;ll email you a PDF report and a private link where you can
+            copy every fix, so you can come back to them any time.
           </p>
 
           <form onSubmit={submit} className="mt-4 flex flex-col gap-3" noValidate>
@@ -469,9 +482,9 @@ function UnlockPanel({
                 {busy ? (
                   <span className="size-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />
                 ) : (
-                  <LockIcon className="size-4" open />
+                  <MailIcon className="size-4" />
                 )}
-                {busy ? "Unlocking…" : "Unlock my fixes"}
+                {busy ? "Sending…" : "Email me my fixes"}
               </button>
             </div>
             <label className="flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed text-muted">
@@ -507,6 +520,52 @@ function UnlockPanel({
         </div>
       </div>
     </motion.section>
+  );
+}
+
+/** After the email has gone out: where to look, and a way to send it to another address. */
+function SentPanel({ email, onAnother }: { email: string; onAnother: () => void }) {
+  return (
+    <motion.section
+      id="unlock"
+      role="status"
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, transition: { duration: 0.2 } }}
+      transition={{ duration: 0.45, ease: "easeOut" }}
+      className="relative scroll-mt-24 overflow-hidden rounded-3xl bg-gradient-to-br from-[#2dd4bf] via-viz-earned to-[#0f766e] p-[1.5px]"
+    >
+      <div className="glass flex flex-col gap-4 rounded-[calc(1.5rem-1.5px)] p-5 sm:flex-row sm:items-center sm:p-7">
+        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-viz-earned/15 text-viz-earned" aria-hidden="true">
+          <MailIcon className="size-7" />
+        </span>
+        <div>
+          <p className="text-xs font-bold tracking-[0.18em] text-viz-earned uppercase">Sent</p>
+          <h3 className="mt-1 text-2xl font-extrabold tracking-tight">Check your inbox</h3>
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+            We&apos;ve emailed your fixes to <strong className="break-all text-ink">{email}</strong>: a PDF report and a
+            private link with copy-ready code. It usually arrives within a minute. Not there? Check your spam or promotions
+            folder, from <strong className="text-ink">hello@readmysite.in</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={onAnother}
+            className="mt-3 text-sm font-semibold text-accent underline-offset-4 hover:underline"
+          >
+            Send to a different email
+          </button>
+        </div>
+      </div>
+    </motion.section>
+  );
+}
+
+function MailIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5" />
+      <path d="m4 7 8 6 8-6" />
+    </svg>
   );
 }
 
@@ -555,7 +614,7 @@ function LockedCode({ fix }: { fix: Fix }) {
             onClick={goToUnlock}
             className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-white/20"
           >
-            <LockIcon className="size-4" /> Unlock with your email
+            <MailIcon className="size-4" /> Get it by email
           </button>
         </div>
       </div>

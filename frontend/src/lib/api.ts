@@ -132,10 +132,12 @@ export interface Job {
   steps: JobStep[];
   result: AuditResult | null;
   unlocked_at?: string | null;
-  /** True while the fix code is held back until an email unlocks it (step 5c). */
+  /** True when the fix code is left out: the report page never shows it, fixes are emailed. */
   fixes_locked?: boolean;
   /** The exact consent sentence to show next to the email box (only while locked). */
   consent_text?: string;
+  /** Set on the answer to unlockAudit: the fixes email has been sent. */
+  fixes_emailed?: boolean;
 }
 
 /** An error whose message is safe and friendly to show to visitors. */
@@ -195,7 +197,13 @@ export function getAudit(id: string): Promise<Job> {
   return request<Job>(`/api/audits/${encodeURIComponent(id)}`);
 }
 
-/** Unlock a report's fixes with an email. Answers with the job, fixes included. */
+/** The report with its fix code, from the private link in the fixes email (/fixes/<id>?t=...). */
+export function getFixes(id: string, token: string): Promise<Job> {
+  return request<Job>(`/api/fixes/${encodeURIComponent(id)}?t=${encodeURIComponent(token)}`);
+}
+
+/** Email a report's fixes (a PDF report plus a private copy-ready link) to this address.
+ *  The fixes never come back here: they only reach whoever owns the inbox. */
 export async function unlockAudit(id: string, email: string, consent: boolean): Promise<Job> {
   try {
     return await request<Job>(`/api/audits/${encodeURIComponent(id)}/unlock`, {

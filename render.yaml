@@ -38,5 +38,12 @@ services:
       # it is the source we trust. Fallback: the visitor is 3rd from the end of X-Forwarded-For.
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
+      # Fixes email (Resend). Without these, visitors can't get their fixes (they are only
+      # emailed, never shown on the report page). The link secret must match the one used
+      # for links already sent, so don't regenerate it.
+      - key: RESEND_API_KEY
+        sync: false
+      - key: FIX_LINK_SECRET
+        sync: false
       - key: TRUSTED_PROXY_HOPS
         value: "3"

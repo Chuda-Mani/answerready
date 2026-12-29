@@ -23,6 +23,7 @@ class FakeSupabase:
     def __init__(self):
         self.rows: dict[str, dict] = {}
         self.leads: list[dict] = []
+        self.lead_times: dict[str, list[datetime]] = {}  # Supabase fills created_at itself
         self.requests: list[httpx.Request] = []
         self.down = False
         self.leads_down = False
@@ -36,8 +37,19 @@ class FakeSupabase:
         if request.url.path == "/rest/v1/leads":
             if self.leads_down:
                 return httpx.Response(500, json={"message": "something broke"})
+            if request.method == "GET":  # the hourly email limit: this email, since a time
+                email = request.url.params["email"].removeprefix("eq.")
+                since = datetime.fromisoformat(
+                    request.url.params["created_at"].removeprefix("gte.")
+                )
+                times = self.lead_times.get(email, [])
+                return httpx.Response(
+                    200, json=[{"created_at": t.isoformat()} for t in times if t >= since]
+                )
             assert request.method == "POST"
-            self.leads.append(json.loads(request.content))
+            lead = json.loads(request.content)
+            self.leads.append(lead)
+            self.lead_times.setdefault(lead["email"], []).append(datetime.now(UTC))
             return httpx.Response(201)
         assert request.url.path == "/rest/v1/audits"
         if request.method == "POST":

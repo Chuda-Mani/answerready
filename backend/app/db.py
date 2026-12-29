@@ -109,6 +109,20 @@ class ReportDB:
         )
         return [row["created_at"] for row in response.json()]
 
+    async def recent_lead_count(self, email: str, since: str) -> int:
+        """How many times this email asked for fixes since `since` (ISO time): the hourly limit."""
+        response = await self._request(
+            "GET",
+            "leads",
+            params={
+                "email": f"eq.{email}",
+                "created_at": f"gte.{since}",
+                "select": "created_at",
+                "limit": "20",
+            },
+        )
+        return len(response.json())
+
     async def save_lead(self, *, email: str, audit_id: str, site_url: str, consent: str) -> None:
         """Keep an email given to unlock a report, with the consent text the visitor agreed to."""
         await self._request(

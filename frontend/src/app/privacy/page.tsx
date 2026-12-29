@@ -9,7 +9,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const UPDATED = "16 December 2026";
+const UPDATED = "30 December 2026";
 
 /**
  * /privacy: plain-language privacy notice. Keep it true to the code: if what we store
@@ -42,8 +42,8 @@ export default function PrivacyPage() {
           never store the IP address itself, and the code can&apos;t be turned back into it.
         </li>
         <li>
-          <strong>Your email address, only if you give it.</strong> When you unlock the full fixes, we store
-          your email, which report you unlocked, the time, and the exact consent text you agreed to.
+          <strong>Your email address, only if you give it.</strong> When you ask for your fixes, we store
+          your email, which report it was for, the time, and the exact consent text you agreed to.
         </li>
       </ul>
       <p className="mt-3">
@@ -56,8 +56,9 @@ export default function PrivacyPage() {
         <li>To run the check and show you the report.</li>
         <li>To keep the free checks fair and protect our free AI quota from overuse (the daily limit).</li>
         <li>
-          To email you about your report and, if you agreed, send occasional tips on being visible to AI
-          tools. You can stop these at any time by replying &quot;stop&quot;.
+          To email you the fixes you asked for (a PDF report and a private link), and, if you agreed, send
+          occasional tips on being visible to AI tools. You can stop these at any time by replying
+          &quot;stop&quot;. We send at most 3 fixes emails to one address per hour.
         </li>
       </ul>
 
@@ -66,6 +67,11 @@ export default function PrivacyPage() {
         Each report has its own link (readmysite.in/check/&hellip;). Anyone you share the link with can see
         the report, so share it only with people you choose. Report pages are marked so search engines
         don&apos;t list them. Reports describe a public website; they don&apos;t contain your email.
+      </p>
+      <p className="mt-3">
+        The ready-to-paste fixes are not shown on the report page. They are emailed to you, with a
+        private link (readmysite.in/fixes/&hellip;) that only works with the code in your email. Anyone you
+        forward that email to can open the link, so forward it only to people you choose.
       </p>
 
       <h2>Who helps us run ReadMySite</h2>
@@ -77,6 +83,10 @@ export default function PrivacyPage() {
         <li>
           <strong>Groq and OpenRouter</strong> run the AI models that suggest questions and draft fixes. They
           receive text from the public website being checked, never your email or IP address.
+        </li>
+        <li>
+          <strong>Resend</strong> delivers the fixes email. It receives your email address and the report
+          being sent to you.
         </li>
         <li><strong>Dynadot</strong> provides our domain and the email inbox for {CONTACT_EMAIL}.</li>
       </ul>
