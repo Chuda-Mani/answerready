@@ -155,13 +155,12 @@ def test_the_pdf_is_a_real_pdf_and_handles_any_characters():
     pdf = build_report_pdf(
         {**RESULT, "fixes": [{**RESULT["fixes"][0], "code": "₹ 999 · “quotes” — दंत"}]},
         created_at="2026-12-30T10:00:00+00:00",
-        fixes_link=LINK,
     )
     assert pdf.startswith(b"%PDF") and len(pdf) > 2000
 
 
 def test_the_pdf_works_without_fixes_or_issues():
-    pdf = build_report_pdf({"url": "https://a.in", "score": 100}, created_at=None, fixes_link=LINK)
+    pdf = build_report_pdf({"url": "https://a.in", "score": 100}, created_at=None)
     assert pdf.startswith(b"%PDF")
 
 
@@ -196,3 +195,9 @@ def test_the_pdf_link_also_stays_on_our_site():
     assert pdf_url("https://www.readmysite.in", secret, "abc") == (
         f"https://www.readmysite.in/fixes/abc/report.pdf?t={sign(secret, 'abc')}"
     )
+
+
+def test_the_pdf_is_plain_no_links_scripts_or_attachments():
+    pdf = build_report_pdf(RESULT, created_at=None)
+    for risky in (b"/URI", b"/JavaScript", b"/JS", b"/Launch", b"/EmbeddedFile", b"/AA"):
+        assert risky not in pdf, risky

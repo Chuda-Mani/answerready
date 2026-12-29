@@ -41,7 +41,7 @@ def _checked_on(created_at: str | None) -> str:
     return f"{when.day} {when:%B %Y}"
 
 
-def build_report_pdf(result: dict, *, created_at: str | None, fixes_link: str) -> bytes:
+def build_report_pdf(result: dict, *, created_at: str | None) -> bytes:
     """The full report as PDF bytes. `result` is a finished audit report (with fix code)."""
     pdf = _Report(format="A4")
     pdf.set_auto_page_break(auto=True, margin=18)
@@ -49,10 +49,17 @@ def build_report_pdf(result: dict, *, created_at: str | None, fixes_link: str) -
     pdf.add_font("DejaVu", "", str(FONTS / "DejaVuSans.ttf"))
     pdf.add_font("DejaVu", "B", str(FONTS / "DejaVuSans-Bold.ttf"))
     pdf.add_font("Mono", "", str(FONTS / "DejaVuSansMono.ttf"))
+    site = _host(result.get("final_url") or result.get("url") or "")
+    # Normal document details, like any PDF from Word or Google Docs. On purpose there are
+    # no links, scripts or attachments inside: antivirus tools are wary of new files from new
+    # senders, so the report stays as plain as a PDF can be.
+    pdf.set_title(f"AI readiness report: {site}")
+    pdf.set_author("ReadMySite")
+    pdf.set_creator("ReadMySite (readmysite.in)")
+    pdf.set_subject("AI readiness score, issues and fixes")
     pdf.add_page()
     width = pdf.epw
 
-    site = _host(result.get("final_url") or result.get("url") or "")
     score = result.get("score") or 0
 
     # ---- header ----
@@ -133,12 +140,12 @@ def build_report_pdf(result: dict, *, created_at: str | None, fixes_link: str) -
         pdf.multi_cell(
             width,
             4.8,
-            "Copy the code from your private fixes page (link in the email), not from this PDF: "
-            "copying from a PDF can change quotes and line breaks. Replace every [placeholder] "
+            "Copy the code from your private fixes page (the link in your email), not from "
+            "this PDF: copying from a PDF can change quotes and line breaks. Replace every "
+            "[placeholder] "
             "with your real details before you publish.",
             new_x="LMARGIN",
             new_y="NEXT",
-            link=fixes_link,
         )
         pdf.ln(3)
         points_of = {i["id"]: i.get("points", 0) for i in result.get("issues") or []}

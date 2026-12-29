@@ -204,8 +204,8 @@ async def unlock_audit(
     if await store.recent_fix_requests(email) >= EMAILS_PER_HOUR:
         raise HTTPException(
             status_code=429,
-            detail="We've already sent fixes to this email a few times in the last hour. "
-            "Please check your inbox (and spam folder), or try again in an hour.",
+            detail="Your inbox already has a few copies from us this hour, so we're giving it a "
+            "break. Please check it (and your spam folder), or try again in an hour.",
         )
 
     await store.unlock(job, email)  # counts toward the hourly limit even if sending fails
@@ -248,11 +248,7 @@ async def get_fixes(job_id: str, store: Store, settings: Config, t: str = "") ->
 async def get_fixes_pdf(job_id: str, store: Store, settings: Config, t: str = "") -> Response:
     """The full report as a PDF, for the download link in the fixes email."""
     job = await _job_with_fixes(job_id, t, store, settings)
-    pdf = build_report_pdf(
-        job.to_dict(full=True)["result"],
-        created_at=job.created_at,
-        fixes_link=fixes_url(settings.site_url, settings.fix_link_secret, job.id),
-    )
+    pdf = build_report_pdf(job.to_dict(full=True)["result"], created_at=job.created_at)
     return Response(
         content=pdf,
         media_type="application/pdf",

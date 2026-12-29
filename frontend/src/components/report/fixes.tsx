@@ -452,9 +452,26 @@ function UnlockPanel({
             {count} {count === 1 ? "fix" : "fixes"}, worth <span className="text-gradient">+{points} points</span>
           </h3>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            Ready-to-paste code written for your site. We&apos;ll email you a PDF report and a private link where you can
-            copy every fix, so you can come back to them any time.
+            <strong className="text-ink">Why your email?</strong> Because these fixes are about <em>your</em> site, and they
+            shouldn&apos;t be lying around on a public page for anyone with the link. So our robot hand-delivers them to your
+            inbox instead. 🤖📬
           </p>
+          <ul className="mt-3 grid gap-1.5 text-sm text-muted sm:grid-cols-3">
+            {[
+              ["Private", "only your inbox gets the code"],
+              ["Yours to keep", "a PDF report and a private copy-ready link"],
+              ["No spam", "we never sell your email, reply \u201cstop\u201d anytime"],
+            ].map(([title, text]) => (
+              <li key={title} className="flex items-start gap-2">
+                <span className="mt-0.5 grid size-4 shrink-0 place-items-center rounded-full bg-viz-earned/15 text-[10px] font-bold text-viz-earned" aria-hidden="true">
+                  ✓
+                </span>
+                <span>
+                  <strong className="text-ink">{title}:</strong> {text}
+                </span>
+              </li>
+            ))}
+          </ul>
 
           <form onSubmit={submit} className="mt-4 flex flex-col gap-3" noValidate>
             <div className="flex flex-col gap-2 sm:flex-row">
@@ -541,11 +558,11 @@ function SentPanel({ email, onAnother }: { email: string; onAnother: () => void 
         </span>
         <div>
           <p className="text-xs font-bold tracking-[0.18em] text-viz-earned uppercase">Sent</p>
-          <h3 className="mt-1 text-2xl font-extrabold tracking-tight">Check your inbox</h3>
+          <h3 className="mt-1 text-2xl font-extrabold tracking-tight">On its way to your inbox 📬</h3>
           <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
-            We&apos;ve emailed your fixes to <strong className="break-all text-ink">{email}</strong>: a PDF report and a
-            private link with copy-ready code. It usually arrives within a minute. Not there? Check your spam or promotions
-            folder, from <strong className="text-ink">hello@readmysite.in</strong>.
+            Our robot just sent your fixes to <strong className="break-all text-ink">{email}</strong>: a private link with
+            copy-ready code and a PDF report. It usually lands within a minute. Not there? Peek in your spam or promotions
+            folder for <strong className="text-ink">hello@readmysite.in</strong>. New senders sometimes get shy.
           </p>
           <button
             type="button"
