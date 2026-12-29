@@ -7,6 +7,8 @@ import { SITE_NAME, SITE_URL, jsonLdString } from "@/lib/site";
 
 const TITLE_SUFFIX = ` | ${SITE_NAME}`;
 const MAX_TITLE = 65; // our own title rule: longer titles get cut off in search results
+const SHARE_IMAGE_ALT =
+  "ReadMySite: Be the answer. Free AI visibility checker that shows how ChatGPT, Perplexity and Google's AI read your website.";
 
 // Every guide is built into a plain page when the site is built. An unknown link finds no
 // guide and shows the 404 page (notFound below).
@@ -29,6 +31,9 @@ export async function generateMetadata({ params }: PageProps<"/guides/[slug]">):
       description: guide.description,
       publishedTime: guide.date,
       modifiedTime: guide.updated,
+      // Setting openGraph here replaces the site-wide one, so name the share image again
+      // (src/app/opengraph-image.png) or shared guide links show a grey placeholder.
+      images: [{ url: "/opengraph-image.png", width: 1200, height: 630, alt: SHARE_IMAGE_ALT }],
     },
   };
 }
