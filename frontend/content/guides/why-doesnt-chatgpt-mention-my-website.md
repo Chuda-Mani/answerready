@@ -4,7 +4,7 @@ description: The common reasons AI tools like ChatGPT, Perplexity and Google's A
 summary: Usually it's one of four things. The AI tool can't reach your site, can't read your pages, can't tell what you do, or doesn't trust your site enough yet to quote it. The first three are often quick to fix. Trust grows over time, and no one can guarantee a mention.
 date: 2026-12-25
 category: Troubleshooting
-related: what-is-aeo, does-blocking-gptbot-remove-my-site-from-chatgpt, how-do-i-get-chatgpt-to-describe-my-startup-correctly
+related: how-do-i-get-chatgpt-to-describe-my-startup-correctly, what-is-aeo, does-blocking-gptbot-remove-my-site-from-chatgpt
 ---
 
 You ask ChatGPT about your kind of business in your city. It names three of your competitors, and not you. It's a frustrating moment, and a common one. The good news: the reason is often something on your website that you can check and fix yourself.
