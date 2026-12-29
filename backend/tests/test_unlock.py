@@ -59,10 +59,10 @@ class FakeMailer:
         self.sent: list[dict] = []
         self.fail = fail
 
-    async def send(self, *, to, email, pdf_name, pdf_bytes):
+    async def send(self, *, to, email):
         if self.fail:
             raise MailError("email service said 403 (validation_error)")
-        self.sent.append({"to": to, "email": email, "pdf_name": pdf_name, "pdf": pdf_bytes})
+        self.sent.append({"to": to, "email": email})
 
 
 @pytest.fixture
@@ -137,10 +137,8 @@ def test_fixes_are_emailed_not_shown_and_the_lead_is_kept(supabase, mailer):
     link = f"{SITE}/fixes/{job_id}?t={sign(SECRET, job_id)}"
     assert link in sent["email"].text and link in sent["email"].html
     assert "45/100" in sent["email"].subject
-    assert (
-        sent["pdf"].startswith(b"%PDF")
-        and sent["pdf_name"] == "ReadMySite-report-dental.example.pdf"
-    )
+    pdf_link = f"{SITE}/fixes/{job_id}/report.pdf?t={sign(SECRET, job_id)}"
+    assert pdf_link in sent["email"].text and pdf_link in sent["email"].html
 
     assert supabase.leads == [
         {
@@ -294,6 +292,24 @@ def test_the_private_link_is_off_without_a_secret(mailer):
     app.dependency_overrides[get_settings] = lambda: Settings(fix_link_secret="")
     response = client.get(f"/api/fixes/{job_id}", params={"t": sign("", job_id)})
     assert response.status_code == 404
+
+
+def test_the_private_pdf_link_downloads_the_report(mailer):
+    client = client_with(JobStore(), mailer)
+    job_id = start(client)
+    response = client.get(f"/api/fixes/{job_id}/report.pdf", params={"t": sign(SECRET, job_id)})
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/pdf"
+    assert response.content.startswith(b"%PDF")
+    assert "ReadMySite-report-dental.example.pdf" in response.headers["content-disposition"]
+    assert response.headers["x-robots-tag"] == "noindex"
+
+
+def test_the_pdf_needs_the_right_signature(mailer):
+    client = client_with(JobStore(), mailer)
+    job_id = start(client)
+    response = client.get(f"/api/fixes/{job_id}/report.pdf", params={"t": "0" * 32})
+    assert response.status_code == 404 and not response.content.startswith(b"%PDF")
 
 
 # ---------- the email check itself ----------

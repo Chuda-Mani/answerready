@@ -29,3 +29,8 @@ def is_valid(secret: str, check_id: str, signature: str) -> bool:
 
 def fixes_url(site_url: str, secret: str, check_id: str) -> str:
     return f"{site_url}/fixes/{quote(check_id)}?t={sign(secret, check_id)}"
+
+
+def pdf_url(site_url: str, secret: str, check_id: str) -> str:
+    """The PDF report, served through our own website (no email attachment)."""
+    return f"{site_url}/fixes/{quote(check_id)}/report.pdf?t={sign(secret, check_id)}"

@@ -1,13 +1,12 @@
 """Tests for the fixes email (content and the Resend call), the PDF report and private links."""
 
 import asyncio
-import base64
 import json
 
 import httpx
 import pytest
 
-from app.fixlinks import SIGNATURE_LENGTH, fixes_url, is_valid, sign
+from app.fixlinks import SIGNATURE_LENGTH, fixes_url, is_valid, pdf_url, sign
 from app.mailer import RESEND_URL, Mailer, MailError, build_fixes_email
 from app.report_pdf import build_report_pdf
 
@@ -59,6 +58,7 @@ RESULT = {
     ],
 }
 LINK = "https://www.readmysite.in/fixes/abc?t=123"
+PDF = "https://www.readmysite.in/fixes/abc/report.pdf?t=123"
 RECHECK = "https://www.readmysite.in/#check"
 
 
@@ -66,10 +66,11 @@ RECHECK = "https://www.readmysite.in/#check"
 
 
 def test_the_email_has_the_score_top_fixes_and_both_links():
-    email = build_fixes_email(RESULT, fixes_link=LINK, recheck_link=RECHECK)
+    email = build_fixes_email(RESULT, fixes_link=LINK, pdf_link=PDF, recheck_link=RECHECK)
     assert email.subject == "Your ReadMySite fixes for dental.example (52/100)"
     for body in (email.text, email.html):
-        assert LINK in body and RECHECK in body
+        assert LINK in body and PDF in body and RECHECK in body
+        assert "Founder, ReadMySite" in body or "Founder, Read<span" in body  # the signature
         assert "stop" in body  # how to unsubscribe
     # top 3 by points, biggest first, then "and 1 more"
     text = email.text
@@ -82,7 +83,7 @@ def test_the_email_has_the_score_top_fixes_and_both_links():
 
 
 def test_the_html_email_escapes_text_from_the_report():
-    email = build_fixes_email(RESULT, fixes_link=LINK, recheck_link=RECHECK)
+    email = build_fixes_email(RESULT, fixes_link=LINK, pdf_link=PDF, recheck_link=RECHECK)
     assert "Add &lt;business&gt; details" in email.html
     assert "<business>" not in email.html
 
@@ -94,7 +95,7 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def test_send_posts_to_resend_with_the_key_and_the_pdf():
+def test_send_posts_to_resend_with_the_key_and_no_attachment():
     seen = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -104,8 +105,8 @@ def test_send_posts_to_resend_with_the_key_and_the_pdf():
     mailer = Mailer(
         "re_test_key", "ReadMySite <hello@readmysite.in>", transport=httpx.MockTransport(handler)
     )
-    email = build_fixes_email(RESULT, fixes_link=LINK, recheck_link=RECHECK)
-    run(mailer.send(to="owner@clinic.in", email=email, pdf_name="r.pdf", pdf_bytes=b"%PDF-1.7 hi"))
+    email = build_fixes_email(RESULT, fixes_link=LINK, pdf_link=PDF, recheck_link=RECHECK)
+    run(mailer.send(to="owner@clinic.in", email=email))
 
     [request] = seen
     assert str(request.url) == RESEND_URL
@@ -113,9 +114,7 @@ def test_send_posts_to_resend_with_the_key_and_the_pdf():
     body = json.loads(request.content)
     assert body["to"] == ["owner@clinic.in"] and body["from"] == "ReadMySite <hello@readmysite.in>"
     assert body["subject"] == email.subject and body["text"] == email.text
-    [attachment] = body["attachments"]
-    assert attachment["filename"] == "r.pdf"
-    assert base64.b64decode(attachment["content"]) == b"%PDF-1.7 hi"
+    assert "attachments" not in body  # a PDF from a new sender makes Gmail show a warning
     assert "List-Unsubscribe" in body["headers"]
 
 
@@ -127,9 +126,9 @@ def test_a_refused_send_raises_without_the_address_or_key():
         )
 
     mailer = Mailer("re_test_key", "x <a@b.in>", transport=httpx.MockTransport(handler))
-    email = build_fixes_email(RESULT, fixes_link=LINK, recheck_link=RECHECK)
+    email = build_fixes_email(RESULT, fixes_link=LINK, pdf_link=PDF, recheck_link=RECHECK)
     with pytest.raises(MailError) as caught:
-        run(mailer.send(to="owner@clinic.in", email=email, pdf_name="r.pdf", pdf_bytes=b"x"))
+        run(mailer.send(to="owner@clinic.in", email=email))
     message = str(caught.value)
     assert "403" in message and "validation_error" in message
     assert "owner@clinic.in" not in message and "re_test_key" not in message
@@ -140,9 +139,9 @@ def test_a_network_problem_raises_mail_error():
         raise httpx.ConnectError("no route")
 
     mailer = Mailer("k", "x <a@b.in>", transport=httpx.MockTransport(handler))
-    email = build_fixes_email(RESULT, fixes_link=LINK, recheck_link=RECHECK)
+    email = build_fixes_email(RESULT, fixes_link=LINK, pdf_link=PDF, recheck_link=RECHECK)
     with pytest.raises(MailError):
-        run(mailer.send(to="a@b.in", email=email, pdf_name="r.pdf", pdf_bytes=b"x"))
+        run(mailer.send(to="a@b.in", email=email))
 
 
 def test_the_mailer_never_shows_its_key():
@@ -189,4 +188,11 @@ def test_the_link_points_at_the_private_page():
     secret = "s" * 40
     assert fixes_url("https://www.readmysite.in", secret, "abc") == (
         f"https://www.readmysite.in/fixes/abc?t={sign(secret, 'abc')}"
+    )
+
+
+def test_the_pdf_link_also_stays_on_our_site():
+    secret = "s" * 40
+    assert pdf_url("https://www.readmysite.in", secret, "abc") == (
+        f"https://www.readmysite.in/fixes/abc/report.pdf?t={sign(secret, 'abc')}"
     )

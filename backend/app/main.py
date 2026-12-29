@@ -10,7 +10,7 @@ import re
 from functools import partial
 from typing import Annotated, Literal
 
-from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -19,7 +19,7 @@ from app.audit import run_audit
 from app.config import Settings, get_settings
 from app.db import DatabaseError, ReportDB
 from app.fetcher import BlockedURLError, normalize_url
-from app.fixlinks import fixes_url
+from app.fixlinks import fixes_url, pdf_url
 from app.fixlinks import is_valid as fix_link_is_valid
 from app.jobs import EMAILS_PER_HOUR, AuditRunner, Job, JobStore, run_job
 from app.leads import BadEmail, clean_email
@@ -209,12 +209,15 @@ async def unlock_audit(
         )
 
     await store.unlock(job, email)  # counts toward the hourly limit even if sending fails
-    link = fixes_url(settings.site_url, settings.fix_link_secret, job.id)
-    result = job.to_dict(full=True)["result"]
-    letter = build_fixes_email(result, fixes_link=link, recheck_link=f"{settings.site_url}/#check")
-    pdf = build_report_pdf(result, created_at=job.created_at, fixes_link=link)
+    secret = settings.fix_link_secret
+    letter = build_fixes_email(
+        job.to_dict(full=True)["result"],
+        fixes_link=fixes_url(settings.site_url, secret, job.id),
+        pdf_link=pdf_url(settings.site_url, secret, job.id),
+        recheck_link=f"{settings.site_url}/#check",
+    )
     try:
-        await mailer.send(to=email, email=letter, pdf_name=_pdf_name(job.url), pdf_bytes=pdf)
+        await mailer.send(to=email, email=letter)
     except MailError as exc:
         logger.warning("Could not email fixes for check %s: %s", job.id, exc)
         raise HTTPException(
@@ -224,16 +227,41 @@ async def unlock_audit(
     return {**job.to_dict(), "fixes_emailed": True}
 
 
-@app.get("/api/fixes/{job_id}")
-async def get_fixes(job_id: str, store: Store, settings: Config, t: str = "") -> dict:
-    """The report with its fix code, for the private link in the fixes email. A wrong or
-    missing signature gets the same 404 as an unknown report, so it reveals nothing."""
-    if not fix_link_is_valid(settings.fix_link_secret, job_id, t):
+async def _job_with_fixes(job_id: str, token: str, store: JobStore, settings: Settings) -> Job:
+    """The finished report behind a private fixes link. A wrong or missing signature gets the
+    same 404 as an unknown report, so it reveals nothing."""
+    if not fix_link_is_valid(settings.fix_link_secret, job_id, token):
         raise HTTPException(status_code=404, detail="This fixes link isn't valid.")
     job = await find_job(job_id, store)
     if job.status != "done" or not job.has_fixes:
         raise HTTPException(status_code=404, detail="This fixes link isn't valid.")
-    return job.to_dict(with_fixes=True)
+    return job
+
+
+@app.get("/api/fixes/{job_id}")
+async def get_fixes(job_id: str, store: Store, settings: Config, t: str = "") -> dict:
+    """The report with its fix code, for the private link in the fixes email."""
+    return (await _job_with_fixes(job_id, t, store, settings)).to_dict(with_fixes=True)
+
+
+@app.get("/api/fixes/{job_id}/report.pdf")
+async def get_fixes_pdf(job_id: str, store: Store, settings: Config, t: str = "") -> Response:
+    """The full report as a PDF, for the download link in the fixes email."""
+    job = await _job_with_fixes(job_id, t, store, settings)
+    pdf = build_report_pdf(
+        job.to_dict(full=True)["result"],
+        created_at=job.created_at,
+        fixes_link=fixes_url(settings.site_url, settings.fix_link_secret, job.id),
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{_pdf_name(job.url)}"',
+            "Cache-Control": "private, no-store",
+            "X-Robots-Tag": "noindex",
+        },
+    )
 
 
 def _pdf_name(url: str) -> str:

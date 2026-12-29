@@ -68,6 +68,12 @@ export function FixesView() {
           This page is private to you: keep the link to yourself. Copy each fix, replace every{" "}
           <span className="font-mono text-ink">[placeholder]</span> with your real details, then check your site again.
         </p>
+        <a
+          href={`/fixes/${encodeURIComponent(id)}/report.pdf?t=${encodeURIComponent(token)}`}
+          className="mt-4 inline-flex items-center gap-2 rounded-xl border border-line bg-panel px-4 py-2 text-sm font-semibold text-ink transition hover:border-accent"
+        >
+          <span aria-hidden="true">⬇</span> Download the full report (PDF)
+        </a>
       </header>
 
       <FixesTab fixes={result.fixes ?? []} issues={result.issues ?? []} score={result.score ?? 0} />
