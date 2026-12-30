@@ -1,6 +1,6 @@
 ---
 title: What is AEO (Answer Engine Optimization)?
-description: AEO means making your website easy for AI tools like ChatGPT, Perplexity and Google's AI Overviews to find, understand and quote. What it involves, and what it isn't.
+description: AEO means making your website easy for ChatGPT, Perplexity and Google's AI Overviews to find, understand and quote. What it involves, and what it isn't.
 summary: AEO (Answer Engine Optimization) means making your website easy for AI tools like ChatGPT, Perplexity and Google's AI Overviews to find, understand and quote when they answer people's questions. It builds on SEO rather than replacing it, and no one can guarantee that an AI tool will mention you.
 date: 2026-12-18
 category: Basics

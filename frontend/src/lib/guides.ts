@@ -5,7 +5,7 @@
  *
  *     ---
  *     title: Does blocking GPTBot remove my site from ChatGPT?
- *     description: One or two sentences for search results (under ~160 characters).
+ *     description: One or two sentences for search results (25 to 160 characters; the build checks).
  *     summary: The short answer in 40-60 words, shown in a box at the top.
  *     date: 2026-12-16
  *     updated: 2026-12-16        (optional)
@@ -37,6 +37,8 @@ import { marked } from "marked";
 
 const GUIDES_DIR = path.join(process.cwd(), "content", "guides");
 const REQUIRED = ["title", "description", "summary", "date"] as const;
+const MIN_DESCRIPTION = 25; // Bing's guideline for meta descriptions: 25 to 160 characters
+const MAX_DESCRIPTION = 160;
 const FAQ_HEADING = /^##\s+frequently asked questions\s*$/im;
 const WORDS_PER_MINUTE = 200;
 
@@ -119,6 +121,14 @@ function readGuide(slug: string): Guide {
   const fields = parseFields(match[1]);
   for (const key of REQUIRED) {
     if (!fields[key]) throw new Error(`Guide ${slug}.md is missing "${key}:" in its --- block.`);
+  }
+  // Search engines cut longer descriptions off, and Bing reports them as an error.
+  const length = fields.description.length;
+  if (length < MIN_DESCRIPTION || length > MAX_DESCRIPTION) {
+    throw new Error(
+      `Guide ${slug}.md: "description" is ${length} characters; keep it between ` +
+        `${MIN_DESCRIPTION} and ${MAX_DESCRIPTION}.`,
+    );
   }
   for (const key of ["date", "updated"]) {
     if (fields[key] && !/^\d{4}-\d{2}-\d{2}$/.test(fields[key])) {

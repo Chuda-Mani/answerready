@@ -19,8 +19,9 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const jetbrains = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
 
 // Title: under 65 characters so search results show all of it (our own title rule).
+// Description: 160 characters at most, or Bing reports it as too long and results cut it off.
 const DESCRIPTION =
-  "ReadMySite is a free AI visibility checker. See whether ChatGPT, Perplexity and Google's AI Overviews can find and quote your website, and get the fixes written for you.";
+  "Free AI visibility checker. See if ChatGPT, Perplexity and Google's AI can find and quote your website, and get the fixes written for you.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
